@@ -17,7 +17,8 @@ from riparia.frontier import EfficiencyLoss, efficiency_loss, kalai_smorodinsky,
 from riparia.hydrology import generate_climatology
 from riparia.issues import Issue, Package, enumerate_packages, load_issues, validate_package
 from riparia.logging_ import EventLog, classify_move
-from riparia.payoffs import ScoredPackage, ValueFunction, batna, load_value_functions, score, score_all_packages
+from riparia.payoffs import ScoredPackage, ValueFunction, batna, load_value_functions, score
+from riparia.scoring import score_space
 from riparia.system import BasinConfig, run_basin
 
 # Custom Functions
@@ -125,7 +126,7 @@ class Exercise:
         underlying enumeration frontier.py/payoffs.py operate on."""
         if self._all_scored_cache is None:
             packages = enumerate_packages(self.issues, self.config.issues.forbidden_combinations)
-            self._all_scored_cache = score_all_packages(packages, self.basin_config, self.flow_trace, self.value_functions)
+            self._all_scored_cache = score_space(packages, self.basin_config, self.flow_trace, self.value_functions)
         return self._all_scored_cache
 
     def new_round(self, phase: Phase, facilitator_notes: str = "") -> Round:

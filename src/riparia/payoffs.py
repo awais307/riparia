@@ -82,12 +82,9 @@ def score_all_packages(
 ) -> list[ScoredPackage]:
     """Run the basin model and score every party for every package, against
     a single representative flow trace (typically a normal/climatological year)."""
-    results = []
-    for pkg in packages:
-        outcomes = run_basin(basin_config, pkg, flow_trace)
-        scores = {party: score(vf, pkg, outcomes) for party, vf in value_functions.items()}
-        results.append(ScoredPackage(package=pkg, scores=scores, outcomes=outcomes))
-    return results
+    from riparia.scoring import score_space  # local import: scoring depends on this module
+
+    return score_space(packages, basin_config, flow_trace, value_functions)
 
 
 def zopa(scored_packages: list[ScoredPackage], batnas: dict[str, float]) -> list[ScoredPackage]:
