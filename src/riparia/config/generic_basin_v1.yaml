@@ -392,7 +392,7 @@ dynamics:
     b_per_storage: 8.0          # tunable
     b_per_grievance: 3.0        # tunable
   counterpart: {max_offers: 6, margin_max: 15.0, low_trust_threshold: 0.4}
-  loop_scale: {R1: 1.0, R2: 1.0, B1: 1.0, B2: 1.0}
+  loop_scale: {R1: 0.1, R2: 1.0, B1: 1.0, B2: 1.0}  # trust moves in 0-1 units, grievance in ~0-5
   impasse_package:
     upstream_storage_capacity: large
     filling_window: unrestricted
