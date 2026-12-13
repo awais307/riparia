@@ -190,6 +190,45 @@ class RoomRegistry:
                 self._save(run)
                 self.store.append_event(run.room_code, run.id, None, "force_impasse", {"period": run.game.period})
 
+    def reassign(self, code: str, pid: str, run_id: str, side: str) -> None:
+        """Facilitator override: move a participant into a free seat of a pair run."""
+        p = self.participant(pid, code)
+        target = self.runs.get(run_id)
+        if target is None or target.room_code != code or target.mode != Mode.PAIR:
+            raise NotFound("no such pair run in this room")
+        if side not in ("A", "B") or target.seats.get(side) is not None:
+            raise RoomError(f"seat {side} is not free")
+        with self._lock:
+            old = self.runs.get(p["run_id"])
+            if old is not None:
+                for s, occupant in list(old.seats.items()):
+                    if occupant == pid:
+                        old.seats[s] = None
+                if old.id != target.id:
+                    self._save(old)
+            target.seats[side] = pid
+            self._save(target)
+            self.store.update_participant(pid, side, target.id, role="pair")
+            self.store.append_event(code, target.id, pid, "reassign", {"side": side})
+
+    def convert_to_solo(self, code: str, run_id: str, keep_side: str) -> None:
+        """Facilitator: a pair partner left; the remaining player continues
+        against the scripted counterpart."""
+        run = self.runs.get(run_id)
+        if run is None or run.room_code != code:
+            raise NotFound("no such run in this room")
+        if run.mode != Mode.PAIR or run.seats.get(keep_side) is None:
+            raise RoomError("run is not a pair with that side occupied")
+        with run.lock:
+            run.game.convert_to_solo(keep_side)
+            leaver = run.seats.get("B" if keep_side == "A" else "A")
+            run.mode = Mode.SOLO
+            run.seats = {keep_side: run.seats[keep_side]}
+            self._save(run)
+            if leaver:
+                self.store.update_participant(leaver, None, None)
+            self.store.append_event(code, run.id, None, "to_solo", {"keep_side": keep_side})
+
     def snapshot_for(self, pid: str) -> dict:
         p = self.participant(pid)
         run = self.run_of(pid)

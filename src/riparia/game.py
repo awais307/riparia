@@ -123,6 +123,8 @@ class TreatyGame:
     analytics: dict[int, dict] = field(default_factory=dict)
     zopa_by_period: dict[int, int] = field(default_factory=dict)
     actions: list[list] = field(default_factory=list)
+    initial_mode: Mode | None = None
+    initial_sides: tuple[str, ...] = ()
 
     # ---- construction -------------------------------------------------
     @classmethod
@@ -133,7 +135,7 @@ class TreatyGame:
             raise ValueError("pair mode needs human_sides ('A', 'B')")
         if mode == Mode.SOLO and (len(sides) != 1 or sides[0] not in ("A", "B")):
             raise ValueError("solo mode needs exactly one human side")
-        game = cls(cfg=cfg, mode=mode, human_sides=sides, state=initial_state(cfg))
+        game = cls(cfg=cfg, mode=mode, human_sides=sides, state=initial_state(cfg), initial_mode=mode, initial_sides=sides)
         game._begin_period()
         return game
 
@@ -266,6 +268,29 @@ class TreatyGame:
         self.status = GameStatus.NEGOTIATING
         self._begin_period()
 
+    def convert_to_solo(self, keep_side: str) -> None:
+        """A pair partner left: the scripted counterpart takes the other side
+        from here on, answering a pending offer at once."""
+        if self.mode != Mode.PAIR or keep_side not in ("A", "B"):
+            raise GameError("only a pair game can be converted, keeping side A or B")
+        self.actions.append(["to_solo", keep_side])
+        self.mode = Mode.SOLO
+        self.human_sides = (keep_side,)
+        if self.status == GameStatus.NEGOTIATING and self.turn() == self.counterpart_side:
+            offers = self.period_offers()
+            trust, space, batnas, ccfg = self.state.trust, self.space(), self.batnas(), self.cfg.dynamics.counterpart
+            if not offers:
+                move = counterpart.opening_offer(self.counterpart_side, trust, space, batnas, ccfg)
+                self._record(self.counterpart_side, move.package, move.message)
+                return
+            k = sum(1 for o in offers if o.party == keep_side) - 1
+            move = counterpart.respond(self.counterpart_side, offers[-1].package, k, trust, space, batnas, ccfg)
+            if move.kind == "accept":
+                self._finish_period(offers[-1].package, settled=True, accepted_message=move.message)
+            else:
+                self._record(self.counterpart_side, move.package, move.message)
+                self._maybe_impasse()
+
     # ---- views --------------------------------------------------------
     def _visible(self, viewer: str | None) -> set[str]:
         if viewer is None or self.status == GameStatus.FINISHED:
@@ -349,7 +374,11 @@ class TreatyGame:
 
     # ---- persistence --------------------------------------------------
     def to_dict(self) -> dict:
-        return {"mode": self.mode.value, "human_sides": list(self.human_sides), "actions": [list(a) for a in self.actions]}
+        return {
+            "mode": (self.initial_mode or self.mode).value,
+            "human_sides": list(self.initial_sides or self.human_sides),
+            "actions": [list(a) for a in self.actions],
+        }
 
     @classmethod
     def from_dict(cls, cfg: ScenarioConfig, d: dict) -> "TreatyGame":
@@ -364,4 +393,6 @@ class TreatyGame:
                 game.declare_impasse()
             elif kind == "next":
                 game.next_period()
+            elif kind == "to_solo":
+                game.convert_to_solo(action[1])
         return game

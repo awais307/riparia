@@ -180,3 +180,13 @@ def test_snapshot_is_json_serialisable_and_has_series(cfg):
     assert len(snap["series"]) == 10
     assert {"year", "trust", "storage", "grievance", "flow_ratio", "dispute"} <= set(snap["series"][0])
     assert snap["zopa_size"] >= 0
+
+
+def test_convert_pair_to_solo_counterpart_takes_over_and_roundtrips(cfg):
+    g = pair(cfg)
+    g.submit_offer("A", Package(selections=dict(DEAL)))
+    g.convert_to_solo("A")  # B left; counterpart now plays B and answers A's pending offer
+    assert g.mode == Mode.SOLO and g.counterpart_side == "B"
+    assert g.status != GameStatus.NEGOTIATING or g.period_offers()[-1].party == "B"
+    restored = TreatyGame.from_dict(cfg, json.loads(json.dumps(g.to_dict())))
+    assert restored.snapshot("A") == g.snapshot("A")
