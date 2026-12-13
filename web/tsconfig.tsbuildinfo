@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/session.ts","./src/types.ts","./src/useroom.test.ts","./src/useroom.ts","./src/components/consent.tsx","./src/components/quiz.tsx","./src/screens/debrief.tsx","./src/screens/facilitator.tsx","./src/screens/join.tsx","./src/screens/period.tsx","./src/screens/play.tsx"],"version":"5.9.3"}
