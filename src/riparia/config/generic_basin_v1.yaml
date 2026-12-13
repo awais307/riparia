@@ -249,6 +249,16 @@ issues:
         - label: joint_fund
           params: {transfer_musd_per_year: 20}
 
+    - name: dispute_mechanism
+      description: "Third-party mechanism for disputes over treaty compliance"
+      levels:
+        - label: none
+          params: {tier: 0}
+        - label: neutral_expert
+          params: {tier: 1}
+        - label: arbitration
+          params: {tier: 2}
+
   # A package is infeasible if it matches ALL key/value pairs of any entry below.
   forbidden_combinations:
     - upstream_storage_capacity: none
@@ -269,8 +279,9 @@ parties:
       filling_window: 0.10
       allocation_mechanism: 0.06
       data_exchange: 0.04
-      flood_early_warning: 0.04
-      financing_transfer: 0.10
+      flood_early_warning: 0.02
+      financing_transfer: 0.08
+      dispute_mechanism: 0.04
       firm_hydropower: 0.20
       storage_utilization: 0.10
       agricultural_income: 0.15
@@ -282,6 +293,7 @@ parties:
       data_exchange: {none: 100, monthly: 88, weekly: 72, daily_verified: 50}
       flood_early_warning: {none: 100, seasonal: 82, real_time: 60}
       financing_transfer: {b_pays_a: 100, none: 55, a_pays_b: 5, joint_fund: 68}
+      dispute_mechanism: {none: 100, neutral_expert: 70, arbitration: 35}
     outcome_terms:
       firm_hydropower:
         source: firm_hydropower_gwh_per_year
@@ -308,8 +320,9 @@ parties:
       filling_window: 0.08
       allocation_mechanism: 0.13
       data_exchange: 0.06
-      flood_early_warning: 0.07
-      financing_transfer: 0.08
+      flood_early_warning: 0.05
+      financing_transfer: 0.06
+      dispute_mechanism: 0.04
       irrigation_reliability: 0.15
       low_season_volume: 0.08
       shortfall_penalty: 0.05
@@ -322,6 +335,7 @@ parties:
       data_exchange: {none: 8, monthly: 55, weekly: 80, daily_verified: 100}
       flood_early_warning: {none: 8, seasonal: 58, real_time: 100}
       financing_transfer: {b_pays_a: 8, none: 55, a_pays_b: 100, joint_fund: 75}
+      dispute_mechanism: {none: 10, neutral_expert: 65, arbitration: 100}
     outcome_terms:
       irrigation_reliability:
         source: irrigation_reliability_fraction
@@ -344,3 +358,74 @@ parties:
         source: b_agricultural_labor_persondays
         norm_min: 0
         norm_max: 832000000
+
+# Treaty-system dynamics across negotiation periods (see docs/METHODOLOGY.md
+# "Systems view" and LIMITATIONS.md "Treaty dynamics"). Every number below is
+# illustrative and uncalibrated; values marked tunable were set so that each
+# loop can dominate under plausible play.
+dynamics:
+  n_periods: 3
+  years_per_period: 10
+  seed: 2026
+  initial: {trust: 0.6, storage_fraction: 0.2, grievance: 0.2}
+  period_flow_multiplier: [1.0, 0.95, 0.90]
+  period_variance_multiplier: [1.0, 1.10, 1.25]
+  perception_delay_years: {none: 3.0, monthly: 2.0, weekly: 1.5, daily_verified: 1.0}
+  trust:
+    build_rate: 0.25            # tunable
+    erode_rate: 0.6             # tunable
+    compliance_threshold: 0.9   # tunable
+    unresolved_grievance_cost: 0.05  # tunable
+  grievance:
+    inflow_per_shortfall: 4.0   # tunable
+    decay_years: 4.0
+    dispute_threshold: 1.5      # tunable
+  dispute:
+    resolve_fraction: {none: 0.0, neutral_expert: 0.5, arbitration: 0.8}
+    trust_cost: {none: 0.0, neutral_expert: 0.05, arbitration: 0.12}
+  storage:
+    construction_delay_years: 4
+    leverage_build_gain: 1.5    # tunable
+  rigidity: {fixed_low: 1.0, fixed_high: 1.0, zonal_formula: 0.5, percentage_of_flow: 0.4, adaptive_rule_curve: 0.2}
+  batna_shift:
+    a_per_storage: 10.0         # tunable
+    b_per_storage: 8.0          # tunable
+    b_per_grievance: 3.0        # tunable
+  counterpart: {max_offers: 6, margin_max: 15.0, low_trust_threshold: 0.4}
+  loop_scale: {R1: 1.0, R2: 1.0, B1: 1.0, B2: 1.0}
+  impasse_package:
+    upstream_storage_capacity: large
+    filling_window: unrestricted
+    allocation_mechanism: fixed_low
+    data_exchange: none
+    flood_early_warning: none
+    financing_transfer: none
+    dispute_mechanism: none
+
+quiz:
+  items:
+    - id: q1
+      concept: BATNA
+      prompt: "A party should accept a proposed deal when..."
+      options: ["it splits the water equally", "it is better than the party's best alternative to a negotiated agreement", "the other side has conceded more"]
+      correct: 1
+    - id: q2
+      concept: ZOPA
+      prompt: "The zone of possible agreement (ZOPA) is..."
+      options: ["the set of deals both parties prefer to no deal", "the midpoint between the two opening offers", "the deals a mediator recommends"]
+      correct: 0
+    - id: q3
+      concept: Pareto
+      prompt: "A deal is Pareto-efficient when..."
+      options: ["both parties get equal scores", "no other deal makes one party better off without making the other worse off", "it maximises total water use"]
+      correct: 1
+    - id: q4
+      concept: Feedback loop
+      prompt: "A reinforcing feedback loop..."
+      options: ["pushes a system back toward a target", "amplifies change in the direction it is already moving", "has no effect over time"]
+      correct: 1
+    - id: q5
+      concept: Delay
+      prompt: "When each side sees the other's compliance only after a long delay, trust tends to..."
+      options: ["respond late and overshoot", "respond instantly to every change", "stay constant"]
+      correct: 0

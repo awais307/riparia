@@ -17,6 +17,7 @@ FULL_PACKAGE = {
     "data_exchange": "weekly",
     "flood_early_warning": "seasonal",
     "financing_transfer": "none",
+    "dispute_mechanism": "none",
 }
 
 

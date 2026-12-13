@@ -56,6 +56,7 @@ def main() -> None:
         "data_exchange": "none",
         "flood_early_warning": "none",
         "financing_transfer": "a_pays_b",
+        "dispute_mechanism": "none",
     })
     b_opening = Package(selections={
         "upstream_storage_capacity": "none",
@@ -64,6 +65,7 @@ def main() -> None:
         "data_exchange": "daily_verified",
         "flood_early_warning": "real_time",
         "financing_transfer": "b_pays_a",
+        "dispute_mechanism": "none",
     })
     scores_a = ex.submit_offer("A", a_opening)
     scores_b = ex.submit_offer("B", b_opening)
@@ -82,6 +84,7 @@ def main() -> None:
         "data_exchange": "weekly",
         "flood_early_warning": "seasonal",
         "financing_transfer": "none",
+        "dispute_mechanism": "none",
     })
     ex.revise_text(draft, facilitator_notes="Facilitator's first draft, splitting the difference on storage/window.")
     ex.submit_criticism("A", "Storage still smaller than we'd like, but the mechanism protects our flexibility.")

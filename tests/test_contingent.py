@@ -30,6 +30,7 @@ def _fixture(n_years: int = 15):
             "data_exchange": "monthly",
             "flood_early_warning": "seasonal",
             "financing_transfer": "none",
+            "dispute_mechanism": "none",
         }
     )
     high_release = Package(selections={**low_release.selections, "allocation_mechanism": "fixed_high"})

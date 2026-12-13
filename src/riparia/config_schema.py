@@ -214,6 +214,98 @@ class CaseStudyConfig(BaseModel):
     historical_outcome: str
 
 
+class TrustDynamicsConfig(BaseModel):
+    build_rate: float = Field(..., ge=0)
+    erode_rate: float = Field(..., ge=0)
+    compliance_threshold: float = Field(..., ge=0, le=1)
+    unresolved_grievance_cost: float = Field(..., ge=0)
+
+
+class GrievanceDynamicsConfig(BaseModel):
+    inflow_per_shortfall: float = Field(..., ge=0)
+    decay_years: float = Field(..., gt=0)
+    dispute_threshold: float = Field(..., gt=0)
+
+
+class DisputeDynamicsConfig(BaseModel):
+    resolve_fraction: dict[str, float]
+    trust_cost: dict[str, float]
+
+
+class StorageDynamicsConfig(BaseModel):
+    construction_delay_years: int = Field(default=4, ge=0)
+    leverage_build_gain: float = Field(..., ge=0)
+
+
+class BatnaShiftConfig(BaseModel):
+    a_per_storage: float
+    b_per_storage: float
+    b_per_grievance: float
+
+
+class CounterpartConfig(BaseModel):
+    max_offers: int = Field(default=6, ge=1)
+    margin_max: float = Field(default=15.0, ge=0)
+    low_trust_threshold: float = Field(default=0.4, ge=0, le=1)
+
+
+class InitialStateConfig(BaseModel):
+    trust: float = Field(default=0.6, ge=0, le=1)
+    storage_fraction: float = Field(default=0.2, ge=0, le=1)
+    grievance: float = Field(default=0.2, ge=0)
+
+
+class DynamicsConfig(BaseModel):
+    """Treaty-system dynamics across negotiation periods: stocks (trust,
+    built upstream storage, downstream grievance) and exogenous climate
+    drift. All values are illustrative and uncalibrated -- see
+    LIMITATIONS.md "Treaty dynamics"."""
+
+    n_periods: int = Field(default=3, ge=1)
+    years_per_period: int = Field(default=10, ge=1)
+    seed: int
+    initial: InitialStateConfig = Field(default_factory=InitialStateConfig)
+    period_flow_multiplier: list[float]
+    period_variance_multiplier: list[float]
+    perception_delay_years: dict[str, float]
+    trust: TrustDynamicsConfig
+    grievance: GrievanceDynamicsConfig
+    dispute: DisputeDynamicsConfig
+    storage: StorageDynamicsConfig
+    rigidity: dict[str, float]
+    batna_shift: BatnaShiftConfig
+    counterpart: CounterpartConfig = Field(default_factory=CounterpartConfig)
+    loop_scale: dict[str, float] = Field(default_factory=lambda: {"R1": 1.0, "R2": 1.0, "B1": 1.0, "B2": 1.0})
+    impasse_package: dict[str, str]
+
+    @model_validator(mode="after")
+    def _period_lists_match(self) -> "DynamicsConfig":
+        for name in ("period_flow_multiplier", "period_variance_multiplier"):
+            if len(getattr(self, name)) != self.n_periods:
+                raise ValueError(f"{name} must have n_periods={self.n_periods} entries")
+        if set(self.loop_scale) != {"R1", "R2", "B1", "B2"}:
+            raise ValueError("loop_scale must have keys R1, R2, B1, B2")
+        return self
+
+
+class QuizItemConfig(BaseModel):
+    id: str
+    concept: str
+    prompt: str
+    options: list[str] = Field(..., min_length=2)
+    correct: int
+
+    @model_validator(mode="after")
+    def _correct_in_range(self) -> "QuizItemConfig":
+        if not 0 <= self.correct < len(self.options):
+            raise ValueError(f"quiz item {self.id}: correct index {self.correct} out of range")
+        return self
+
+
+class QuizConfig(BaseModel):
+    items: list[QuizItemConfig] = Field(..., min_length=1)
+
+
 class ScenarioConfig(BaseModel):
     name: str
     description: str = ""
@@ -233,6 +325,35 @@ class ScenarioConfig(BaseModel):
     basin: BasinConfig
     issues: IssuesConfig
     parties: dict[Literal["A", "B"], PartyConfig]
+    dynamics: DynamicsConfig
+    quiz: QuizConfig
+
+    @model_validator(mode="after")
+    def _dynamics_match_issues(self) -> "ScenarioConfig":
+        levels = {d.name: [l.label for l in d.levels] for d in self.issues.definitions}
+        dyn = self.dynamics
+
+        def check(name: str, keys, issue: str) -> None:
+            if issue not in levels:
+                raise ValueError(f"dynamics.{name} needs issue {issue!r}")
+            if set(keys) != set(levels[issue]):
+                raise ValueError(f"dynamics.{name} keys {set(keys)} must equal {issue} levels {set(levels[issue])}")
+
+        check("perception_delay_years", dyn.perception_delay_years, "data_exchange")
+        check("rigidity", dyn.rigidity, "allocation_mechanism")
+        check("dispute.resolve_fraction", dyn.dispute.resolve_fraction, "dispute_mechanism")
+        check("dispute.trust_cost", dyn.dispute.trust_cost, "dispute_mechanism")
+
+        imp = dyn.impasse_package
+        if set(imp) != set(levels):
+            raise ValueError("dynamics.impasse_package must select every issue")
+        for issue, label in imp.items():
+            if label not in levels[issue]:
+                raise ValueError(f"dynamics.impasse_package: {label!r} is not a level of {issue}")
+        for combo in self.issues.forbidden_combinations:
+            if all(imp.get(k) == v for k, v in combo.items()):
+                raise ValueError("dynamics.impasse_package is a forbidden combination")
+        return self
 
 
 def load_config(path: str) -> ScenarioConfig:

@@ -13,3 +13,9 @@ venv/
 *.log
 /out/
 poetry.lock
+
+.superpowers/
+.venv/
+.data/
+web/node_modules/
+web/dist/
