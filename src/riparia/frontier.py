@@ -19,19 +19,25 @@ def pareto_frontier(scored_packages: list[ScoredPackage], parties: Parties = ("A
     """Non-dominated set over the two-party score vector, sorted ascending
     by the first party's score."""
     p1, p2 = parties
-    frontier = []
-    for sp in scored_packages:
-        dominated = False
-        for other in scored_packages:
-            if other is sp:
-                continue
-            weakly_better = other.scores[p1] >= sp.scores[p1] and other.scores[p2] >= sp.scores[p2]
-            strictly_better = other.scores[p1] > sp.scores[p1] or other.scores[p2] > sp.scores[p2]
-            if weakly_better and strictly_better:
-                dominated = True
-                break
-        if not dominated:
-            frontier.append(sp)
+    # Sweep from the highest p1 score down. A point survives iff it has the
+    # top p2 score within its p1-tie group and beats every p2 score seen at
+    # strictly higher p1 -- exactly "not weakly-and-strictly dominated".
+    order = sorted(range(len(scored_packages)), key=lambda i: -scored_packages[i].scores[p1])
+    keep: set[int] = set()
+    best_p2_above = float("-inf")
+    i = 0
+    while i < len(order):
+        a = scored_packages[order[i]].scores[p1]
+        j = i
+        while j < len(order) and scored_packages[order[j]].scores[p1] == a:
+            j += 1
+        group = order[i:j]
+        top = max(scored_packages[k].scores[p2] for k in group)
+        if top > best_p2_above:
+            keep.update(k for k in group if scored_packages[k].scores[p2] == top)
+            best_p2_above = top
+        i = j
+    frontier = [sp for k, sp in enumerate(scored_packages) if k in keep]
     frontier.sort(key=lambda sp: sp.scores[p1])
     return frontier
 

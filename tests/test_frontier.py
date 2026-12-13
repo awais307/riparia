@@ -10,8 +10,8 @@ from riparia.frontier import (
     post_settlement_search,
 )
 from riparia.hydrology import generate_climatology
-from riparia.issues import enumerate_packages, load_issues
-from riparia.payoffs import batna, load_value_functions, score_all_packages, zopa
+from riparia.issues import Package, enumerate_packages, load_issues
+from riparia.payoffs import ScoredPackage, batna, load_value_functions, score_all_packages, zopa
 from riparia.system import BasinConfig
 
 CONFIG_PATH = "src/riparia/config/generic_basin_v1.yaml"
@@ -112,3 +112,49 @@ def test_nash_and_kalai_smorodinsky_clear_batna():
     ks_pt = kalai_smorodinsky(frontier, batnas)
     assert nash_pt.scores["A"] >= batnas["A"] and nash_pt.scores["B"] >= batnas["B"]
     assert ks_pt.scores["A"] >= batnas["A"] and ks_pt.scores["B"] >= batnas["B"]
+
+
+def _brute_frontier(sps):
+    out = []
+    for sp in sps:
+        dom = any(
+            o is not sp
+            and o.scores["A"] >= sp.scores["A"] and o.scores["B"] >= sp.scores["B"]
+            and (o.scores["A"] > sp.scores["A"] or o.scores["B"] > sp.scores["B"])
+            for o in sps
+        )
+        if not dom:
+            out.append(sp)
+    out.sort(key=lambda sp: sp.scores["A"])
+    return out
+
+
+def test_pareto_frontier_matches_brute_force_with_ties():
+    import random
+
+    rng = random.Random(3)
+    sps = [
+        ScoredPackage(package=Package(selections={"x": str(i)}), scores={"A": rng.randint(0, 20), "B": rng.randint(0, 20)}, outcomes=None)
+        for i in range(400)
+    ]
+    assert [sp.package for sp in pareto_frontier(sps)] == [sp.package for sp in _brute_frontier(sps)]
+
+
+def test_pareto_frontier_fast_on_real_package_space():
+    import time
+
+    from riparia.dynamics import period_representative_trace
+    from riparia.scoring import score_space
+
+    cfg = load_config("src/riparia/config/generic_basin_v1.yaml")
+    issues = load_issues(cfg.issues)
+    space = score_space(
+        enumerate_packages(issues, cfg.issues.forbidden_combinations),
+        BasinConfig.from_scenario(cfg, issues),
+        period_representative_trace(cfg, 1),
+        load_value_functions(cfg),
+    )
+    t0 = time.perf_counter()
+    front = pareto_frontier(space)
+    assert time.perf_counter() - t0 < 0.5
+    assert [sp.package for sp in front] == [sp.package for sp in _brute_frontier(space)]
