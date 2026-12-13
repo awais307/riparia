@@ -14,10 +14,11 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import FastAPI, Header, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from riparia.game import GameError
-from riparia.server.aggregate import room_aggregate
+from riparia.server.aggregate import export_rows, room_aggregate, rows_to_csv
 from riparia.server.rooms import Forbidden, NotFound, RoomRegistry
 
 # Custom Functions
@@ -140,6 +141,22 @@ def register(app: FastAPI, registry: RoomRegistry) -> None:
     def aggregate(code: str, x_facilitator_token: str | None = Header(default=None)):
         registry.check_token(code, x_facilitator_token)
         return room_aggregate(registry, code)
+
+    @app.get("/api/rooms/{code}/export")
+    def export(
+        code: str,
+        format: Literal["csv", "json"] = "csv",
+        include_opted_out: bool = False,
+        x_facilitator_token: str | None = Header(default=None),
+        token: str | None = None,
+    ):
+        registry.check_token(code, x_facilitator_token or token)
+        rows, opted_out = export_rows(registry, code, include_opted_out)
+        headers = {"X-Opted-Out-Count": str(opted_out)}
+        if format == "json":
+            return JSONResponse(rows, headers=headers)
+        headers["Content-Disposition"] = f'attachment; filename="riparia-{code}.csv"'
+        return Response(rows_to_csv(rows), media_type="text/csv", headers=headers)
 
     @app.websocket("/ws/{code}/facilitator")
     async def facilitator_ws(websocket: WebSocket, code: str, token: str | None = None):
