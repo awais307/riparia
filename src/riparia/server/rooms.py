@@ -69,8 +69,13 @@ class RoomRegistry:
         for r in self.store.load_runs():
             room = self.store.get_room(r["room_code"])
             cfg = self.scenarios[room["scenario"]]
-            game = TreatyGame.from_dict(cfg, r["game"])
-            self.runs[r["id"]] = Run(r["id"], r["room_code"], Mode(r["mode"]), r["seats"], game, threading.RLock())
+            game = TreatyGame.from_dict(cfg, r["game"], strict=False)
+            run = Run(r["id"], r["room_code"], Mode(r["mode"]), r["seats"], game, threading.RLock())
+            self.runs[r["id"]] = run
+            if game.replay_error:
+                # Keep the playable prefix and record what was dropped.
+                self.store.append_event(r["room_code"], r["id"], None, "replay_truncated", game.replay_error)
+                self._save(run)
 
     def create_room(self, scenario: str, consent_text: str | None = None) -> tuple[str, str]:
         if scenario not in self.scenarios:

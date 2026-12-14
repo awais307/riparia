@@ -105,3 +105,19 @@ def test_rehydrate_after_restart(db):
         after = c2.get(f"/api/rooms/{room['code']}/me/{p['participant_id']}").json()["snapshot"]
     assert after == before
     assert len(before["offers"]) >= 2
+
+
+def test_server_starts_when_a_saved_game_no_longer_replays(db):
+    with TestClient(create_app(db)) as c1:
+        room = c1.post("/api/rooms", json={"scenario": "generic"}).json()
+        p = join(c1, room["code"], "heron", "solo", "A")
+        store = c1.app.state.registry.store
+        run = store.load_runs(room["code"])[0]
+        # simulate a scenario change that makes a stored action invalid
+        game = {**run["game"], "actions": [["impasse"], ["accept", "A", 99], ["next"]]}
+        store.save_run(run["id"], run["room_code"], run["mode"], run["seats"], game)
+    with TestClient(create_app(db)) as c2:
+        snap = c2.get(f"/api/rooms/{room['code']}/me/{p['participant_id']}").json()["snapshot"]
+        assert snap["status"] == "period_done" and len(snap["periods"]) == 1
+        events = c2.app.state.registry.store.list_events(room["code"])
+        assert any(e["type"] == "replay_truncated" for e in events)

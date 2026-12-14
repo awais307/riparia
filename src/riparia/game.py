@@ -153,6 +153,7 @@ class TreatyGame:
     actions: list[list] = field(default_factory=list)
     initial_mode: Mode | None = None
     initial_sides: tuple[str, ...] = ()
+    replay_error: dict | None = None
 
     # ---- construction -------------------------------------------------
     @classmethod
@@ -416,18 +417,32 @@ class TreatyGame:
         }
 
     @classmethod
-    def from_dict(cls, cfg: ScenarioConfig, d: dict) -> "TreatyGame":
+    def from_dict(cls, cfg: ScenarioConfig, d: dict, strict: bool = True) -> "TreatyGame":
+        """Rebuild a game by replaying its human actions. With strict=False,
+        replay stops at the first action that no longer applies (e.g. the
+        scenario was edited between deploys) and `replay_error` records it."""
         game = cls.new(cfg, Mode(d["mode"]), tuple(d["human_sides"]))
-        for action in d["actions"]:
-            kind = action[0]
-            if kind == "offer":
-                game.submit_offer(action[1], Package(selections=dict(action[2])))
-            elif kind == "accept":
-                game.accept(action[1], int(action[2]))
-            elif kind == "impasse":
-                game.declare_impasse()
-            elif kind == "next":
-                game.next_period()
-            elif kind == "to_solo":
-                game.convert_to_solo(action[1])
+        for i, action in enumerate(d["actions"]):
+            try:
+                game._apply(action)
+            except (GameError, ValueError, IndexError) as e:
+                if strict:
+                    raise
+                game.replay_error = {"index": i, "action": action, "error": str(e)}
+                break
         return game
+
+    def _apply(self, action: list) -> None:
+        kind = action[0]
+        if kind == "offer":
+            self.submit_offer(action[1], Package(selections=dict(action[2])))
+        elif kind == "accept":
+            self.accept(action[1], int(action[2]))
+        elif kind == "impasse":
+            self.declare_impasse()
+        elif kind == "next":
+            self.next_period()
+        elif kind == "to_solo":
+            self.convert_to_solo(action[1])
+        else:
+            raise ValueError(f"unknown action {kind!r}")
