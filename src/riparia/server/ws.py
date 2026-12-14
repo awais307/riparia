@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from riparia.game import GameError
+from riparia.issues import Package
 from riparia.server.aggregate import export_rows, room_aggregate, rows_to_csv
 from riparia.server.rooms import Forbidden, NotFound, RoomRegistry
 
@@ -195,6 +196,16 @@ def register(app: FastAPI, registry: RoomRegistry) -> None:
                     continue
                 if msg.get("type") == "ping":
                     await websocket.send_json({"type": "pong"})
+                    continue
+                if msg.get("type") == "preview":
+                    try:
+                        side = registry.participant(pid)["side"]
+                        run = registry.run_of(pid)
+                        with run.lock:
+                            score = run.game.preview(side, Package(selections=dict(msg.get("package") or {})))
+                        await websocket.send_json({"type": "preview", "score": score, "scores": {side: score}})
+                    except GameError as e:
+                        await websocket.send_json({"type": "error", "code": e.code, "message": str(e)})
                     continue
                 try:
                     registry.act(pid, msg)

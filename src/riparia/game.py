@@ -173,6 +173,10 @@ class TreatyGame:
             raise BadPackage("package is incomplete or infeasible")
         return sp
 
+    def preview(self, side: str, package: Package) -> float:
+        """`side`'s own score for a package in the current period (no state change)."""
+        return self._scored(package).scores[side]
+
     # ---- actions ------------------------------------------------------
     def _check_negotiating(self) -> None:
         if self.status == GameStatus.FINISHED:

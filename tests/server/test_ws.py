@@ -197,3 +197,21 @@ def test_facilitator_ws_rejects_bad_token(client, room):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/{room['code']}/facilitator?token=bad") as f:
             f.receive_json()
+
+
+def test_preview_returns_own_score(client, room):
+    p = join(client, room["code"], "s", "solo", "B")
+    with ws(client, room, p["participant_id"]) as c:
+        recv_snapshot(c)
+        c.send_json({"type": "preview", "package": DEAL})
+        while True:
+            msg = c.receive_json()
+            if msg["type"] in ("preview", "error"):
+                break
+        assert set(msg["scores"]) == {"B"} and 0 <= msg["score"] <= 100
+        c.send_json({"type": "preview", "package": {"upstream_storage_capacity": "none"}})
+        while True:
+            msg = c.receive_json()
+            if msg["type"] in ("preview", "error"):
+                break
+        assert msg["type"] == "error" and msg["code"] == "bad_package"
