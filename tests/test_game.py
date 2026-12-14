@@ -190,3 +190,22 @@ def test_convert_pair_to_solo_counterpart_takes_over_and_roundtrips(cfg):
     assert g.status != GameStatus.NEGOTIATING or g.period_offers()[-1].party == "B"
     restored = TreatyGame.from_dict(cfg, json.loads(json.dumps(g.to_dict())))
     assert restored.snapshot("A") == g.snapshot("A")
+
+
+def test_snapshot_lists_dry_years(cfg):
+    g = pair(cfg)
+    for _ in range(3):
+        g.declare_impasse()
+        g.next_period()
+    snap = g.snapshot("A")
+    expected = [p["year"] for p in snap["series"] if p["flow_ratio"] < 0.8]
+    assert snap["dry_years"] == expected and expected
+
+
+def test_period_story_mentions_dominant_loop_name(cfg):
+    g = pair(cfg)
+    settle_period(g)
+    p = g.snapshot("A")["periods"][0]
+    names = {"R1": "trust", "R2": "storage", "B1": "grievance", "B2": "allocation"}
+    assert names[p["dominant_loop"]] in p["story"].lower()
+    assert len(p["story"]) < 400

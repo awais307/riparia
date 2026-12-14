@@ -102,6 +102,34 @@ def period_space(cfg: ScenarioConfig, period: int) -> _PeriodSpace:
     return _SPACE_CACHE[key]
 
 
+def period_story(result: PeriodResult, start: SystemState) -> str:
+    """One or two plain sentences explaining why the dominant loop dominated."""
+    pkg, end = result.package, result.end_state
+    lev = lambda name: pkg[name].replace("_", " ")  # noqa: E731
+    deal = "the agreement" if result.settled else "the no-deal outcome"
+    disputes = sum(1 for y in result.years if y.dispute_fired)
+    dry = sum(1 for y in result.years if y.flow_ratio < 0.8)
+    if result.dominant_loop == "R1":
+        direction = "rose" if end.trust >= start.trust else "fell"
+        return (
+            f"Trust {direction} from {start.trust:.2f} to {end.trust:.2f}. Under {deal}, "
+            f"{lev('data_exchange')} data exchange set how quickly each side saw the other's compliance."
+        )
+    if result.dominant_loop == "R2":
+        return (
+            f"Upstream storage went from {start.storage_built:.0%} to {end.storage_built:.0%} built, with more under way; "
+            f"a {lev('upstream_storage_capacity')} storage cap gave A room to build and strengthened its fallback."
+        )
+    if result.dominant_loop == "B1":
+        if pkg["dispute_mechanism"] == "none":
+            return f"Shortfalls built grievance; with no dispute mechanism it festered ({disputes} flare-up(s)) and eroded trust."
+        return f"Shortfalls built grievance until {disputes} dispute(s) fired; {lev('dispute_mechanism')} resolved them at a cost in trust."
+    return (
+        f"{dry} dry year(s) hit a {lev('allocation_mechanism')} allocation; the more rigid the allocation, "
+        "the more low flow turned into grievance and pressure to renegotiate."
+    )
+
+
 def _other(side: str) -> str:
     return "B" if side == "A" else "A"
 
@@ -322,6 +350,7 @@ class TreatyGame:
                     }
                 )
         periods = []
+        starts = [initial_state(self.cfg)] + [r.end_state for r in self.history]
         for res in self.history:
             a = self.analytics[res.period]
             entry = {
@@ -334,6 +363,7 @@ class TreatyGame:
                 "dominant_loop": res.dominant_loop,
                 "loop_totals": dict(res.loop_totals),
                 "end_state": res.end_state.to_dict(),
+                "story": period_story(res, starts[res.period - 1]),
             }
             if finished or viewer is None:
                 entry.update(
@@ -366,6 +396,7 @@ class TreatyGame:
             "issues": issues,
             "stocks": self.state.to_dict(),
             "series": series,
+            "dry_years": [p["year"] for p in series if p["flow_ratio"] < 0.8],
             "batnas": filt(self.batnas()),
             "zopa_size": self.zopa_by_period.get(self.period, self.zopa_size()),
             "zopa_size_prev": self.zopa_by_period.get(self.period - 1),
