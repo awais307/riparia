@@ -367,3 +367,60 @@ LIMITATIONS.md.
   general two-zone structure that loosely inspired the `zonal_formula`
   allocation mechanism; see LIMITATIONS.md for what is and isn't
   reproduced.
+
+## Systems view: treaty dynamics across periods
+
+Negotiation analysis (above) treats one negotiation as a search over a fixed
+space. Real treaties last for decades, and what happens under one agreement
+changes what the parties can get from the next. The classroom game adds a
+small system dynamics model (Sterman 2000; Meadows 2008) between treaty
+periods, so participants experience a treaty as an intervention in a
+feedback system.
+
+**Stocks** (annual time step, `src/riparia/dynamics.py`):
+
+- *Trust* (0–1). Each side sees the other's compliance (1 − downstream
+  shortfall) through a first-order perception delay. The delay is set by the
+  `data_exchange` issue: 3 years with no exchange, 1 year with daily
+  verified data. Trust grows toward 1 when perceived compliance is above a
+  threshold and erodes otherwise.
+- *Built upstream storage* (fraction of the largest storage level). A starts
+  construction toward the treaty's storage cap, at a rate that rises with
+  its leverage (BATNA advantage). Construction completes after a fixed
+  delay.
+- *Downstream grievance* (≥ 0). It accumulates from shortfalls and from dry
+  years under rigid allocation rules, and decays slowly. Above a threshold a
+  dispute fires. A dispute mechanism resolves part of the grievance at a
+  cost in trust. With no mechanism, grievance persists and erodes trust.
+- *Climate drift* (exogenous). Each period's mean flow multiplier and
+  dry/wet spread come from the scenario.
+
+**Loops**, and the issues that act on them:
+
+- **R1, trust spiral:** compliance → trust → easier agreement → compliance.
+  Lever: data exchange.
+- **R2, storage leverage:** storage → A's BATNA → leverage → more storage.
+  Lever: the storage cap.
+- **B1, grievance and dispute:** shortfall → grievance → dispute → fix (at a
+  cost in trust). Lever: the dispute mechanism.
+- **B2, rigidity vs climate:** dry years under a fixed allocation →
+  grievance → pressure to renegotiate (closed by the players in the next
+  period). Lever: a flow-contingent allocation.
+
+Each loop's activity in a period is the sum of the stock changes it caused.
+The trust change is rescaled by `loop_scale`, because trust moves in 0–1
+units and grievance in roughly 0–5. The loop with the largest activity is
+reported as *dominant*. This is a simple, explainable attribution, not a
+formal loop-dominance analysis.
+
+**Coupling back to negotiation.** BATNA_A = base + a·storage;
+BATNA_B = base − b·storage + c·min(grievance, 3). The zone of possible
+agreement is recomputed each period from these BATNAs. The scripted
+counterpart's reservation value is BATNA + margin·(1 − trust). It concedes
+along (1 − k/K)^β with β = 0.5 + 1.5·trust, and below a trust threshold it
+insists on weekly or better data exchange and a dispute mechanism.
+
+Sterman, J. D. (2000). *Business Dynamics: Systems Thinking and Modeling for
+a Complex World*. Irwin/McGraw-Hill.
+Meadows, D. H. (2008). *Thinking in Systems: A Primer*. Chelsea Green.
+

@@ -1,0 +1,26 @@
+# Fly.io app config. Deploy with `fly launch --no-deploy` (once), then `fly deploy`.
+# Create the volume first: fly volumes create riparia_data --size 1
+app = "riparia"
+primary_region = "fra"
+
+[build]
+
+[env]
+  RIPARIA_DB = "/data/riparia.db"
+  RIPARIA_STATIC = "/app/web/dist"
+
+[[mounts]]
+  source = "riparia_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Keep one machine up during class sessions: live games are held in memory.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -22,7 +22,48 @@ python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 ```
 
-## Run the facilitator app
+## Classroom game (multi-participant, systems view)
+
+The main way to use riparia in a course. Participants join a room from their
+own devices and play three treaty periods (ten simulated years each), in
+live pairs or solo against a scripted counterpart. After each period, four
+stocks carry over: trust, built upstream storage, downstream grievance and
+climate drift. They shift each side's BATNA, so the next negotiation starts
+somewhere new. A causal loop diagram shows which feedback loop drove each
+period. The facilitator dashboard compares every run in the room. See
+`docs/METHODOLOGY.md` ("Systems view") and `LIMITATIONS.md` ("Treaty
+dynamics").
+
+Run locally:
+
+```bash
+.venv/bin/pip install -e ".[dev]"
+(cd web && npm install && npm run build)
+RIPARIA_DB=.data/riparia.db RIPARIA_STATIC=web/dist .venv/bin/uvicorn riparia.server.app:app --port 8000
+```
+
+Open `http://localhost:8000`. Create a room under "Facilitator", then share
+the room code or QR code. For frontend development, run the server as above
+and `cd web && npm run dev` (Vite proxies `/api` and `/ws` to port 8000).
+
+Session flow: join → consent → pre-quiz → periods 1–3 (the facilitator opens
+each) → post-quiz → debrief. Facilitator export (CSV/JSON) leaves out
+participants who declined consent unless asked otherwise.
+
+### Deploy (Docker / Fly.io)
+
+```bash
+docker build -t riparia . && docker run -p 8080:8080 -v $PWD/.data:/data riparia
+```
+
+Fly.io: `fly launch --no-deploy`, `fly volumes create riparia_data --size 1`,
+`fly deploy`. To serve it at `riparia.<your-domain>`, add a CNAME record
+`riparia → <app>.fly.dev` at your DNS host (e.g. Hostinger hPanel → DNS
+Zone), then `fly certs add riparia.<your-domain>`. Live games are held in
+memory and persisted to SQLite on the volume, so keep one machine running
+during sessions.
+
+## Run the legacy facilitator app (Streamlit, single session)
 
 ```bash
 .venv/bin/streamlit run app/facilitator.py
@@ -71,7 +112,13 @@ src/riparia/
     config_schema.py            pydantic schema for scenario YAML files
     config/generic_basin_v1.yaml   default (fully generic) scenario
     config/indus_basin_v1.yaml       Indus Basin scenario, with a factsheet
-app/facilitator.py    Streamlit facilitator application
+    scoring.py            cached scoring of the whole package space
+    dynamics.py           treaty-system stocks, loops, period runner
+    counterpart.py        deterministic scripted counterpart (solo play)
+    game.py               multi-period TreatyGame (pair/solo), snapshots, replay persistence
+    server/               FastAPI app, SQLite store, rooms, WebSocket protocol, facilitator aggregates
+web/                  React + TypeScript frontend (join, period, debrief, facilitator)
+app/facilitator.py    legacy Streamlit facilitator application
 examples/run_full_exercise.py   scripted end-to-end example
 tests/                  pytest suite
 ```

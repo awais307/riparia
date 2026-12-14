@@ -126,3 +126,27 @@ ensemble, `engine.py`/round-state machinery, the facilitator interface(s),
 and calibration to any real basin (Indus, Nile, Central Asian rivers) are
 tracked as follow-on work — see the project's v0.2 plan, not covered by
 this document.
+
+## Treaty dynamics (classroom game)
+
+- **All system-dynamics equations and parameters are illustrative and
+  uncalibrated.** This includes trust, grievance, construction, BATNA shifts
+  and loop scales (`dynamics:` block of each scenario YAML). Values marked
+  `tunable` were chosen so that each loop *can* dominate under plausible
+  play. They are not estimated from any real basin or treaty history.
+- **Trust is a single scalar shared by both sides.** Real trust is
+  asymmetric and differs across agencies and audiences.
+- **Built storage vs hydrology.** Within a period, the water model uses the
+  treaty's *permitted* storage level from the agreed package, not the
+  storage stock actually built. The built stock only moves BATNAs and the
+  R2 loop.
+- **Compliance means downstream shortfall.** The model has no deliberate
+  violation, cheating or monitoring error beyond the perception delay.
+- **Loop dominance is an attribution heuristic**: each loop's summed stock
+  changes, scaled. It is not eigenvalue or pathway-participation analysis.
+- **The scripted counterpart is a teaching device.** It is not a model of
+  any real government's negotiating behaviour.
+- **In the generic scenario, every package beats both base BATNAs**, so the
+  zone of possible agreement in period 1 is the whole space. It narrows only
+  as storage and grievance shift the BATNAs.
+
