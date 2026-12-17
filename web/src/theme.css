@@ -55,3 +55,35 @@ table{border-collapse:collapse;width:100%} td,th{padding:6px 8px;border-bottom:1
 .kpi{display:flex;gap:18px}.kpi div b{display:block;font-size:22px}
 svg text{font-family:inherit}
 @media (max-width:1100px){.period,.deb,.fac{grid-template-columns:1fr}.modes{grid-template-columns:1fr}}
+h1{font-size:25px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+a{color:var(--river)} a.btn{display:inline-block;text-decoration:none}.btn:not(.ghost):not(.warn){color:#fff}
+a.brand{color:var(--ink);text-decoration:none}
+header.top nav{display:flex;gap:14px;font-size:13px}
+:focus-visible{outline:2px solid var(--river);outline-offset:2px}
+.lead{font-size:15px;max-width:65ch}
+.wrap{flex-wrap:wrap}
+.next{background:var(--riverL);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:15px}
+.chip.sm{font-size:10px;padding:0 6px;margin-left:6px}
+.issue .help{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.linkbtn{border:0;background:none;color:var(--river);padding:0;margin-right:12px;font:inherit;text-decoration:underline;cursor:pointer}
+.briefing{margin-bottom:12px}.briefing p{margin:8px 0;max-width:75ch}
+.briefing .cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+summary{cursor:pointer;font-weight:600}details details{margin:6px 0}
+ul.plain{margin:0 0 12px;padding-left:18px}ul.plain li{margin:4px 0}
+.docs{display:grid;grid-template-columns:190px minmax(0,1fr);gap:40px;max-width:1080px}
+.docs aside{position:sticky;top:70px;align-self:start;display:flex;flex-direction:column;gap:2px}
+.docs aside a{padding:6px 10px;border-radius:6px;text-decoration:none;color:var(--ink)}
+.docs aside a.active{background:var(--riverL);color:var(--river);font-weight:600}
+.docs article{font-size:16px;line-height:1.6}
+.docs article>p,.docs article>ul,.docs article>ol{max-width:68ch}
+.docs article li{margin:6px 0}
+.docs article h1{font-size:30px}
+.docs article h2{font-size:20px;margin:32px 0 8px}
+.docs .scroll{overflow-x:auto}.docs td,.docs th{font-size:14px;vertical-align:top}
+@media (max-width:1100px){.briefing .cols{grid-template-columns:1fr}}
+@media (max-width:760px){.docs{grid-template-columns:1fr;gap:14px}.docs aside{position:static;flex-direction:row;flex-wrap:wrap}header.top{flex-wrap:wrap;gap:8px 14px;padding:10px 14px}header.top .sub{display:none}main{padding:14px}.issue{grid-template-columns:1fr 140px}}
+.timeline{max-width:100%}
+@media (max-width:760px){.spread,.kpi{flex-wrap:wrap}.card{overflow-x:auto}}
+.examples{background:var(--riverL);border-radius:8px;padding:10px;margin-bottom:8px;font-size:13px}.examples .row{margin-top:6px;gap:6px}
+.btn.small{padding:5px 10px;font-size:12px}
+.narrow.spread,.narrow.banner{margin-top:0}

@@ -1,6 +1,6 @@
 import { storageKey } from "./api";
 
-export interface Session { pid: string; nickname: string; preQuiz?: boolean; postQuiz?: boolean }
+export interface Session { pid: string; nickname: string; preQuiz?: boolean; postQuiz?: boolean; practice?: boolean }
 
 export function loadSession(code: string): Session | null {
   try {

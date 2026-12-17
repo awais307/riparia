@@ -146,7 +146,15 @@ this document.
   changes, scaled. It is not eigenvalue or pathway-participation analysis.
 - **The scripted counterpart is a teaching device.** It is not a model of
   any real government's negotiating behaviour.
-- **In the generic scenario, every package beats both base BATNAs**, so the
-  zone of possible agreement in period 1 is the whole space. It narrows only
-  as storage and grievance shift the BATNAs.
+- **The BATNA is assumed and does not match the simulated no-deal outcome.**
+  It is a base value (45) shifted by storage and grievance. Scored like an
+  offer in period 1, the impasse package is worth 93.5 to A and 59.2 to B,
+  against BATNAs of 47 and 44. Read the BATNA as a stylised reservation
+  value. Deriving it from the simulated outcome is the next modelling step.
+- **Downstream's BATNA never binds.** B's worst package scores 56.4 in
+  period 1 (55.5 in period 3), while its BATNA cannot exceed 54. Every
+  package beats it, so only A can be offered a deal worse than no deal.
+- **The zone of possible agreement is very wide.** In period 1, 7,925 of the
+  8,640 feasible packages (92%) beat both BATNAs, in both scenarios. It
+  narrows only slightly as storage and grievance shift the BATNAs.
 

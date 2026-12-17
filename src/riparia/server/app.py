@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -48,6 +49,11 @@ class JoinRoom(BaseModel):
         return v
 
 
+class Practice(BaseModel):
+    scenario: str = "generic"
+    side: Literal["A", "B"] = "B"
+
+
 class QuizAnswers(BaseModel):
     participant_id: str
     phase: Literal["pre", "post"]
@@ -64,6 +70,12 @@ def create_app(db_path: str, static_dir: str | None = None) -> FastAPI:
     app = FastAPI(title="riparia")
     registry = RoomRegistry(Store(db_path), load_scenarios())
     app.state.registry = registry
+
+    # Only needed when the frontend is hosted elsewhere (e.g. GitHub Pages):
+    # RIPARIA_ORIGINS=https://user.github.io,https://example.org
+    origins = [o.strip() for o in os.environ.get("RIPARIA_ORIGINS", "").split(",") if o.strip()]
+    if origins:
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["*"])
 
     @app.exception_handler(RoomError)
     async def _room_error(_: Request, exc: RoomError):
@@ -82,6 +94,14 @@ def create_app(db_path: str, static_dir: str | None = None) -> FastAPI:
         code, token = registry.create_room(body.scenario, body.consent_text)
         return {"code": code, "facilitator_token": token}
 
+    @app.post("/api/practice")
+    def practice(body: Practice):
+        """A solo game with every period and the debrief already open, so one
+        person can play without a facilitator."""
+        code, _ = registry.create_room(body.scenario)
+        registry.update_room(code, open_period=registry.config(code).dynamics.n_periods, debrief_unlocked=True)
+        return {"code": code, **registry.join(code, "You", "solo", body.side, consent=False)}
+
     @app.get("/api/rooms/{code}")
     def room_info(code: str):
         room = registry.room(code)
@@ -95,6 +115,15 @@ def create_app(db_path: str, static_dir: str | None = None) -> FastAPI:
             "party_names": cfg.default_party_names or {"A": "Country A", "B": "Country B"},
             "consent_text": room["consent_text"],
             "consent_version": room["consent_version"],
+            "case_studies": [
+                {
+                    "name": c.name,
+                    "summary": c.summary,
+                    "openings": {"A": c.party_a_opening, "B": c.party_b_opening},
+                    "historical_outcome": c.historical_outcome,
+                }
+                for c in cfg.case_studies
+            ],
             "open_period": room["open_period"],
             "debrief_unlocked": room["debrief_unlocked"],
             "quiz": [{"id": q.id, "concept": q.concept, "prompt": q.prompt, "options": q.options} for q in cfg.quiz.items],

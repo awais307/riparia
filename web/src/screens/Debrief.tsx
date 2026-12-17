@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { LOOP_META } from "../components/cldLayout";
 import { pretty } from "../components/OfferPanel";
 import ParetoChart, { type ChartPoint } from "../components/ParetoChart";
 import TrajectoryChart from "../components/TrajectoryChart";
 import type { RoomInfo, Snapshot } from "../types";
 
-export default function Debrief({ snap, room, nickname }: { snap: Snapshot; room: RoomInfo; nickname: string }) {
+export default function Debrief({ snap, room, nickname, practice }: { snap: Snapshot; room: RoomInfo; nickname: string; practice?: boolean }) {
   const [period, setPeriod] = useState(1);
   const names = room.party_names;
   const pv = snap.periods[period - 1];
@@ -20,7 +21,7 @@ export default function Debrief({ snap, room, nickname }: { snap: Snapshot; room
 
   return (
     <>
-      <h2>Your treaty history · {nickname} ({names[me]}, {snap.mode})</h2>
+      <h2>Your treaty history · {practice ? "practice" : nickname} ({names[me]}, {snap.mode})</h2>
       <div className="sub" style={{ marginBottom: 12 }}>
         {snap.n_periods * snap.years_per_period} simulated years · {settled} treaties · {snap.n_periods - settled} no-deal periods · {disputes} dispute year(s)
       </div>
@@ -69,6 +70,22 @@ export default function Debrief({ snap, room, nickname }: { snap: Snapshot; room
             </div>
           )}
         </div>
+        <div className="card">
+          <h3>Think about</h3>
+          <ul className="plain">
+            <li>Which loop drove each period, and which term of your treaty switched it on?</li>
+            <li>Where did your fallback move between periods? Did you notice at the time?</li>
+            <li>Compare the deal you signed with the one you missed. What stopped you finding it?</li>
+            <li>What would you change in the first treaty, knowing the third?</li>
+          </ul>
+          {practice && <Link className="btn" to="/">Play again with another treaty</Link>}
+        </div>
+        {room.case_studies.length > 0 && (
+          <div className="card">
+            <h3>What happened in the real disputes</h3>
+            {room.case_studies.map((c) => <details key={c.name}><summary>{c.name}</summary><p>{c.historical_outcome}</p></details>)}
+          </div>
+        )}
       </div>
     </>
   );

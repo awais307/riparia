@@ -209,3 +209,112 @@ def test_period_story_mentions_dominant_loop_name(cfg):
     names = {"R1": "trust", "R2": "storage", "B1": "grievance", "B2": "allocation"}
     assert names[p["dominant_loop"]] in p["story"].lower()
     assert len(p["story"]) < 400
+
+
+def _play_same_deal(package):
+    from riparia.config_schema import load_config
+
+    g = TreatyGame.new(load_config("src/riparia/config/generic_basin_v1.yaml"), Mode.PAIR, ("A", "B"))
+    for period in (1, 2, 3):
+        g.submit_offer("A", Package(selections=package))
+        g.accept("B", 0)
+        if period < 3:
+            g.next_period()
+    return g
+
+
+def test_three_treaties_table_in_the_docs_page():
+    """web/src/docs/content.tsx quotes these numbers; update both together."""
+    adaptive = dict(
+        upstream_storage_capacity="small", filling_window="wet_season", allocation_mechanism="adaptive_rule_curve",
+        data_exchange="daily_verified", flood_early_warning="real_time", financing_transfer="joint_fund",
+        dispute_mechanism="neutral_expert",
+    )
+    rigid = {**adaptive, "upstream_storage_capacity": "medium", "allocation_mechanism": "fixed_high",
+             "data_exchange": "weekly", "dispute_mechanism": "arbitration"}
+    upstream = dict(
+        upstream_storage_capacity="large", filling_window="unrestricted", allocation_mechanism="fixed_low",
+        data_exchange="none", flood_early_warning="none", financing_transfer="b_pays_a", dispute_mechanism="none",
+    )
+    got = {}
+    for name, pkg in (("upstream", upstream), ("rigid", rigid), ("adaptive", adaptive)):
+        g = _play_same_deal(pkg)
+        got[name] = (round(g.state.trust, 2), round(g.state.grievance, 1), [r.dominant_loop for r in g.history])
+    assert got == {
+        "upstream": (0.14, 4.7, ["B2", "B2", "B2"]),
+        "rigid": (0.15, 0.7, ["B1", "B2", "B1"]),
+        "adaptive": (0.44, 0.9, ["R1", "R1", "B1"]),
+    }
+
+
+def test_snapshot_shows_only_the_viewers_previous_batna():
+    g = _play_same_deal(dict(
+        upstream_storage_capacity="large", filling_window="unrestricted", allocation_mechanism="fixed_low",
+        data_exchange="none", flood_early_warning="none", financing_transfer="none", dispute_mechanism="none",
+    ))
+    h = TreatyGame.new(g.cfg, Mode.PAIR, ("A", "B"))
+    assert h.snapshot("A")["batnas_prev"] is None
+    h.submit_offer("A", g.history[0].package)
+    h.accept("B", 0)
+    h.next_period()
+    prev = h.snapshot("A")["batnas_prev"]
+    assert set(prev) == {"A"} and h.snapshot("A")["batnas"]["A"] > prev["A"]
+
+
+def test_worked_example_in_the_how_to_play_page():
+    """web/src/docs/content.tsx walks through exactly this game."""
+    from riparia.config_schema import load_config
+
+    balanced = Package(selections=dict(
+        upstream_storage_capacity="medium", filling_window="shoulder", allocation_mechanism="zonal_formula",
+        data_exchange="weekly", flood_early_warning="seasonal", financing_transfer="none", dispute_mechanism="neutral_expert",
+    ))
+    for name in ("generic", "indus"):
+        g = TreatyGame.new(load_config(f"src/riparia/config/{name}_basin_v1.yaml"), Mode.SOLO, ("B",))
+        assert round(g.period_offers()[0].scores["B"]) == 56 and round(g.batnas()["B"]) == 44
+        assert round(g.preview("B", balanced)) == 84
+        sent = 0
+        while g.status == GameStatus.NEGOTIATING:
+            g.submit_offer("B", balanced)
+            sent += 1
+        assert sent == 4 and g.history[0].settled
+        assert g.history[0].dominant_loop == "R1" and round(g.state.trust, 2) == 0.68
+
+
+def test_batna_numbers_in_the_docs_pages():
+    """Quoted in web/src/docs/content.tsx (System, Limits) and LIMITATIONS.md."""
+    for name in ("generic", "indus"):
+        g = TreatyGame.new(load_config(f"src/riparia/config/{name}_basin_v1.yaml"), Mode.PAIR, ("A", "B"))
+        assert {s: round(v, 1) for s, v in g.batnas().items()} == {"A": 47.0, "B": 44.0}
+        no_deal = Package(selections=dict(g.cfg.dynamics.impasse_package))
+        assert [round(g.preview(s, no_deal), 1) for s in "AB"] == [93.5, 59.2]
+        g.declare_impasse()
+        assert {s: round(v, 1) for s, v in g.batnas().items()} == {"A": 54.1, "B": 43.4}
+        assert (round(g.state.storage_built, 2), round(g.state.grievance, 2)) == (0.91, 1.9)
+
+
+def test_downstream_batna_never_binds_and_score_breakdown_in_the_docs():
+    """Quoted in the docs pages and LIMITATIONS.md. This is a known
+    weakness, not a requirement: update those pages when the BATNA is reworked."""
+    from riparia.game import period_space
+
+    for name in ("generic", "indus"):
+        cfg = load_config(f"src/riparia/config/{name}_basin_v1.yaml")
+        worst = [min(sp.scores["B"] for sp in period_space(cfg, p).space) for p in (1, 2, 3)]
+        highest_batna = cfg.parties["B"].batna + cfg.dynamics.batna_shift.b_per_grievance * 3.0
+        assert highest_batna == 54.0 and min(worst) > highest_batna
+        assert (round(worst[0], 1), round(worst[2], 1)) == (56.4, 55.5)
+
+        space = period_space(cfg, 1)
+        no_deal = space.by_key[Package(selections=dict(cfg.dynamics.impasse_package)).as_tuple()].scores
+        assert sum(all(sp.scores[s] > no_deal[s] for s in "AB") for sp in space.space) == 61
+        assert round(max(sp.scores["A"] for sp in space.space), 1) == 97.1
+
+        balanced = Package(selections=dict(
+            upstream_storage_capacity="medium", filling_window="shoulder", allocation_mechanism="zonal_formula",
+            data_exchange="weekly", flood_early_warning="seasonal", financing_transfer="none", dispute_mechanism="neutral_expert",
+        ))
+        b = cfg.parties["B"]
+        terms = sum(b.weights[i] * scores[balanced[i]] for i, scores in b.issue_scores.items())
+        total = space.by_key[balanced.as_tuple()].scores["B"]
+        assert (round(terms, 1), round(total - terms, 1), round(total, 1)) == (31.3, 53.0, 84.3)

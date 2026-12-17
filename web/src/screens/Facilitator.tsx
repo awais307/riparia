@@ -7,6 +7,7 @@ import DominanceBars from "../components/DominanceBars";
 import ParetoChart from "../components/ParetoChart";
 import QuizBars from "../components/QuizBars";
 import Spaghetti from "../components/Spaghetti";
+import { facilitatorStep } from "../nextStep";
 import { reconnectDelay } from "../useRoom";
 import { facilitatorKey } from "../session";
 import type { Aggregate, RoomInfo, Side } from "../types";
@@ -21,7 +22,7 @@ export default function Facilitator() {
   const [period, setPeriod] = useState("1");
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
-  const joinUrl = `${location.origin}/?room=${code}`;
+  const joinUrl = `${location.origin}${import.meta.env.BASE_URL}?room=${code}`;
 
   useEffect(() => {
     if (token) localStorage.setItem(facilitatorKey(code), token);
@@ -68,6 +69,7 @@ export default function Facilitator() {
       <TopBar right={<><span className={`dot ${connected ? "on" : ""}`} /><span>Facilitator · {room.scenario_name}</span></>} />
       <main>
         {error && <div className="banner err">{error}</div>}
+        <div className="next" role="status"><b>Now:</b> {facilitatorStep(k)}</div>
         <div className="spread" style={{ marginBottom: 12 }}>
           <div className="row">
             {qr && <img src={qr} width={110} height={110} alt={`QR code to join ${code}`} />}

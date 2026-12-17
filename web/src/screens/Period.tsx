@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
+import Briefing from "../components/Briefing";
 import Cld from "../components/Cld";
 import { LOOP_META } from "../components/cldLayout";
 import OfferPanel from "../components/OfferPanel";
 import StockPanel from "../components/StockPanel";
+import { nextStep } from "../nextStep";
 import { LOOPS, type Loop, type RoomInfo, type Snapshot } from "../types";
 
-interface Props { snap: Snapshot; room: RoomInfo; send: (m: object) => void; preview: number | null }
+interface Props { snap: Snapshot; room: RoomInfo; send: (m: object) => void; preview: number | null; practice?: boolean }
 
-export default function Period({ snap, room, send, preview }: Props) {
+export default function Period({ snap, room, send, preview, practice }: Props) {
   const last = snap.periods[snap.periods.length - 1];
   const dominant = last?.dominant_loop ?? null;
   const [selected, setSelected] = useState<Loop>(dominant ?? "R1");
@@ -43,6 +45,8 @@ export default function Period({ snap, room, send, preview }: Props) {
           })}
         </div>
       </div>
+      <div className="next" role="status"><b>Now:</b> {nextStep(snap, names)}</div>
+      <Briefing snap={snap} room={room} practice={!!practice} />
       {gateClosed && <div className="banner">Waiting for the facilitator to open period {snap.period}. Look at the system state and the loops meanwhile.</div>}
       {waitingPartner && <div className="banner">Waiting for your partner to join.</div>}
       {snap.mode === "pair" && snap.partner_joined && !snap.partner_connected && <div className="banner">Your partner is disconnected. They can rejoin from the same device.</div>}

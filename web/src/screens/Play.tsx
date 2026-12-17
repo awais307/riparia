@@ -32,7 +32,7 @@ export default function Play() {
     <>
       <span>{session.nickname}{snap ? ` · ${room?.party_names[snap.side] ?? snap.side}` : ""}</span>
       <span className={`dot ${live.connected ? "on" : ""}`} title={live.connected ? "connected" : "reconnecting"} />
-      <span>{code}</span>
+      <span>{session.practice ? "practice" : code}</span>
     </>
   );
   if (!snap || !room) {
@@ -60,9 +60,9 @@ export default function Play() {
           </div>
         )}
         {finished && snap.room.debrief_unlocked ? (
-          <Debrief snap={snap} room={room} nickname={session.nickname} />
+          <Debrief snap={snap} room={room} nickname={session.nickname} practice={!!session.practice} />
         ) : (
-          <Period snap={snap} room={room} send={live.send} preview={live.preview} />
+          <Period snap={snap} room={room} send={live.send} preview={live.preview} practice={!!session.practice} />
         )}
       </main>
     </>

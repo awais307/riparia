@@ -34,7 +34,10 @@ period. The facilitator dashboard compares every run in the room. See
 `docs/METHODOLOGY.md` ("Systems view") and `LIMITATIONS.md` ("Treaty
 dynamics").
 
-Run locally:
+On a Mac, after the install step above, double-click `start-local.command` in
+Finder. It starts the server, fills a demo room and opens the browser.
+
+Or run it by hand:
 
 ```bash
 .venv/bin/pip install -e ".[dev]"
@@ -45,6 +48,17 @@ RIPARIA_DB=.data/riparia.db RIPARIA_STATIC=web/dist .venv/bin/uvicorn riparia.se
 Open `http://localhost:8000`. Create a room under "Facilitator", then share
 the room code or QR code. For frontend development, run the server as above
 and `cd web && npm run dev` (Vite proxies `/api` and `/ws` to port 8000).
+
+**Practise alone:** the home page starts a solo game with all periods and the
+debrief open, so no facilitator is needed.
+
+**Docs in the app:** `/docs` covers the objective, design, how to play, the
+feedback loops, running a session, and limits. They ship with the frontend.
+`/reference-map.html` is a draft map of the wider basin, not yet reviewed.
+
+**Show the dashboard without a class:** with the server running,
+`.venv/bin/python examples/seed_demo_room.py http://localhost:8000 indus`
+plays six simulated pairs and prints the dashboard link.
 
 Session flow: join → consent → pre-quiz → periods 1–3 (the facilitator opens
 each) → post-quiz → debrief. Facilitator export (CSV/JSON) leaves out
@@ -62,6 +76,13 @@ Fly.io: `fly launch --no-deploy`, `fly volumes create riparia_data --size 1`,
 Zone), then `fly certs add riparia.<your-domain>`. Live games are held in
 memory and persisted to SQLite on the volume, so keep one machine running
 during sessions.
+
+**Static hosts (GitHub Pages, shared web hosting)** cannot run the Python
+server, so they can serve the docs but not the game on their own. To host the
+frontend there and the game server elsewhere, build with
+`RIPARIA_BASE=/riparia/ VITE_API_BASE=https://<game server> npm run build`,
+set `RIPARIA_ORIGINS=https://<static host>` on the server, and make the host
+return `index.html` for unknown paths.
 
 ## Run the legacy facilitator app (Streamlit, single session)
 

@@ -44,9 +44,11 @@ factsheet: >
 
   Institutions: the treaty created the Permanent Indus Commission, with one
   Commissioner from each country, for routine information exchange, site
-  inspections, and first-line dispute resolution. Unresolved technical
-  "questions" can be referred to a Neutral Expert; broader "differences"
-  over treaty interpretation can escalate to a Court of Arbitration.
+  inspections, and first-line dispute resolution. Article IX sets three
+  steps: a "question" goes first to the Commission; if it is not settled
+  there and is technical, it becomes a "difference" for a Neutral Expert;
+  a "dispute" beyond that can go to a Court of Arbitration. The two
+  countries disagree about how these steps should be sequenced.
 
 
   Disputes handled under these mechanisms: the Baglihar Dam dispute was
@@ -63,11 +65,13 @@ factsheet: >
   the treaty's institutions function in practice.
 
 
-  The treaty remains an active diplomatic topic; for its current status,
-  consult primary sources (the treaty text, Permanent Indus Commission
-  records, or reporting from established news organizations) rather than
-  this factsheet, which is background for a teaching exercise, not a
-  real-time status update.
+  Current status (checked 16 December 2026): in April 2025 India announced
+  that it was holding the treaty "in abeyance". On 31 August 2026 a Court
+  of Arbitration found that this had neither suspended nor terminated the
+  treaty. India rejects the court's jurisdiction and the award, and
+  maintains that the treaty is in abeyance (Permanent Court of Arbitration,
+  Indus Waters Western Rivers Arbitration; Al Jazeera, 1 September 2026).
+  The situation is moving: check primary sources before teaching with it.
 
 default_party_names:
   A: "India"
@@ -117,9 +121,10 @@ case_studies:
     historical_outcome: >
       Neutral Expert Prof. Raymond Lafitte delivered his final decision in
       Bern on 12 February 2007, about a year and a half after his
-      appointment. He required India to reduce pondage and lower the
-      spillway gates, but upheld the project's overall design as treaty-
-      compliant; press coverage at the time described both sides as
+      appointment. He upheld the project's overall design but required
+      changes: maximum pondage cut from about 37.5 to 32.56 million cubic
+      metres, freeboard lowered from 4.5 m to 3 m, and the power intakes
+      raised by 3 m. Press coverage at the time described both sides as
       claiming partial vindication (Dawn, "2007: Neutral expert gives his
       judgement on Baglihar Dam," reporting archive). This was adjudication
       under the treaty's technical "Neutral Expert" track, not a

@@ -121,3 +121,47 @@ def test_server_starts_when_a_saved_game_no_longer_replays(db):
         assert snap["status"] == "period_done" and len(snap["periods"]) == 1
         events = c2.app.state.registry.store.list_events(room["code"])
         assert any(e["type"] == "replay_truncated" for e in events)
+
+
+def test_practice_is_playable_without_a_facilitator(client):
+    r = client.post("/api/practice", json={"scenario": "indus", "side": "B"}).json()
+    info = client.get(f"/api/rooms/{r['code']}").json()
+    assert info["open_period"] == 3 and info["debrief_unlocked"]
+    snap = client.get(f"/api/rooms/{r['code']}/me/{r['participant_id']}").json()["snapshot"]
+    assert snap["mode"] == "solo" and snap["side"] == "B"
+    with client.websocket_connect(f"/ws/{r['code']}/{r['participant_id']}") as ws:
+        snap = ws.receive_json()["data"]
+        for period in (1, 2, 3):
+            ws.send_json({"type": "accept", "offer_index": snap["offers"][-1]["index"]})
+            snap = ws.receive_json()["data"]
+            assert snap["status"] == ("finished" if period == 3 else "period_done")
+            if period < 3:
+                ws.send_json({"type": "ready_next"})
+                snap = ws.receive_json()["data"]
+
+
+def test_practice_data_is_never_marked_as_consented(client, app):
+    r = client.post("/api/practice", json={}).json()
+    assert app.state.registry.store.get_participant(r["participant_id"])["consent"] is False
+
+
+def test_practice_rejects_unknown_scenario(client):
+    assert client.post("/api/practice", json={"scenario": "nile"}).status_code == 400
+
+
+def test_room_info_carries_case_studies(client, room):
+    assert client.get(f"/api/rooms/{room['code']}").json()["case_studies"] == []
+    r = client.post("/api/rooms", json={"scenario": "indus"}).json()
+    cases = client.get(f"/api/rooms/{r['code']}").json()["case_studies"]
+    assert [c["name"].split()[0] for c in cases] == ["Baglihar", "Kishenganga"]
+    assert set(cases[0]["openings"]) == {"A", "B"}
+
+
+def test_cross_origin_access_is_opt_in(db, monkeypatch):
+    origin = {"Origin": "https://example.github.io"}
+    with TestClient(create_app(db)) as c:
+        assert "access-control-allow-origin" not in c.get("/api/scenarios", headers=origin).headers
+    monkeypatch.setenv("RIPARIA_ORIGINS", "https://example.github.io")
+    with TestClient(create_app(db)) as c:
+        assert c.get("/api/scenarios", headers=origin).headers["access-control-allow-origin"] == "https://example.github.io"
+        assert "access-control-allow-origin" not in c.get("/api/scenarios", headers={"Origin": "https://evil.test"}).headers

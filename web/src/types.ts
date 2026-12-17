@@ -27,16 +27,17 @@ export interface Snapshot {
   period: number; n_periods: number; years_per_period: number;
   status: "negotiating" | "period_done" | "finished"; turn: Side | null; max_offers: number;
   issues: Issue[]; stocks: StateDict; series: SeriesPoint[]; dry_years?: number[];
-  batnas: Scores; zopa_size: number; zopa_size_prev: number | null;
+  batnas: Scores; batnas_prev: Scores | null; zopa_size: number; zopa_size_prev: number | null;
   offers: Offer[]; periods: PeriodView[];
   room: { open_period: number; debrief_unlocked: boolean };
   run_id: string; side: Side; partner_joined: boolean; partner_connected: boolean;
 }
 export interface QuizItem { id: string; concept: string; prompt: string; options: string[] }
+export interface CaseStudy { name: string; summary: string; openings: Record<Side, Selections>; historical_outcome: string }
 export interface RoomInfo {
   code: string; scenario: string; scenario_name: string; description: string; factsheet: string;
   party_names: Record<Side, string>; consent_text: string; consent_version: string;
-  open_period: number; debrief_unlocked: boolean; quiz: QuizItem[];
+  open_period: number; debrief_unlocked: boolean; quiz: QuizItem[]; case_studies: CaseStudy[];
 }
 export interface RosterRow {
   run_id: string; nicknames: string[]; seats: Partial<Record<Side, string | null>>; mode: "pair" | "solo";

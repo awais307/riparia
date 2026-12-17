@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { TopBar } from "../App";
 import { api } from "../api";
 import Consent from "../components/Consent";
@@ -25,9 +25,12 @@ export default function Join() {
   const [scenarios, setScenarios] = useState<{ key: string; name: string }[]>([]);
   const [scenario, setScenario] = useState("generic");
   const [consentText, setConsentText] = useState("");
+  const [inClass, setInClass] = useState(!!params.get("room"));
+  const [offline, setOffline] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
-    api.scenarios().then(setScenarios).catch(() => {});
+    api.scenarios().then(setScenarios).catch(() => setOffline(true));
   }, []);
 
   useEffect(() => {
@@ -68,6 +71,19 @@ export default function Join() {
     nav(`/r/${room.code}/play`);
   }
 
+  async function startPractice() {
+    setError(null);
+    setStarting(true);
+    try {
+      const r = await api.practice(scenario, soloSide);
+      saveSession(r.code, { pid: r.participant_id, nickname: "Practice", preQuiz: true, postQuiz: true, practice: true });
+      nav(`/r/${r.code}/play`);
+    } catch (e) {
+      setError((e as Error).message);
+      setStarting(false);
+    }
+  }
+
   async function createRoom() {
     try {
       const r = await api.createRoom(scenario, consentText.trim() || undefined);
@@ -82,11 +98,43 @@ export default function Join() {
     <>
       <TopBar />
       <main>
-        <div className="narrow card">
+        {step === "details" && !inClass && (
+          <div className="narrow card">
+            <h1>Negotiate a river treaty, then live with it for thirty years.</h1>
+            <p className="lead">
+              Two countries share a river. You agree a treaty, ten years pass, and what happened in those years changes the next
+              negotiation. Three rounds, about 15 minutes alone. <Link to="/docs/play">How to play</Link> · <Link to="/docs">Why it exists</Link>
+            </p>
+            {offline ? (
+              <div className="banner" style={{ margin: 0 }}>
+                The game server is not reachable from this page, so you can't play right now. The <Link to="/docs">documentation</Link> still works.
+              </div>
+            ) : (
+              <div className="row wrap">
+                <select aria-label="River basin" value={scenario} onChange={(e) => setScenario(e.target.value)}>
+                  {scenarios.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+                </select>
+                <select aria-label="Your side" value={soloSide} onChange={(e) => setSoloSide(e.target.value as Side)}>
+                  <option value="B">Play downstream</option>
+                  <option value="A">Play upstream</option>
+                </select>
+                <button className="btn" disabled={starting || !scenarios.length} onClick={startPractice}>{starting ? "Starting…" : "Practise alone now"}</button>
+              </div>
+            )}
+          </div>
+        )}
+        {!inClass && error && <div className="narrow banner err">{error}</div>}
+        {!inClass && (
+          <div className="narrow spread wrap">
+            <span className="sub">Joining or running a class? You need a room.</span>
+            <button className="btn ghost" onClick={() => setInClass(true)}>Class rooms →</button>
+          </div>
+        )}
+        {inClass && <div className="narrow card">
           {error && <div className="banner err">{error}</div>}
           {step === "details" && (
             <>
-              <h2>Join a negotiation room</h2>
+              <div className="spread"><h2>Join your class room</h2><button className="linkbtn" onClick={() => setInClass(false)}>← Practise alone instead</button></div>
               <div className="sub">{room ? `${room.scenario_name}` : "Enter the room code your facilitator shows."}</div>
               <div className="row" style={{ marginTop: 14 }}>
                 <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="RIP-0000"
@@ -122,11 +170,12 @@ export default function Join() {
           )}
           {step === "consent" && room && <Consent text={room.consent_text} onChoose={join} />}
           {step === "quiz" && room && <Quiz items={room.quiz} phase="pre" onDone={finishQuiz} />}
-        </div>
+        </div>}
 
-        {step === "details" && (
+        {inClass && step === "details" && (
           <div className="narrow card" style={{ marginTop: 0 }}>
-            <h3>Facilitator · create a room</h3>
+            <h3>Running the class? Create a room</h3>
+            <p className="sub" style={{ marginTop: 0 }}>You get a dashboard with a QR code. You don't play from there: participants join on their own devices.</p>
             <div className="row">
               <select value={scenario} onChange={(e) => setScenario(e.target.value)}>
                 {scenarios.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}

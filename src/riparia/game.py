@@ -399,6 +399,7 @@ class TreatyGame:
             "series": series,
             "dry_years": [p["year"] for p in series if p["flow_ratio"] < 0.8],
             "batnas": filt(self.batnas()),
+            "batnas_prev": filt(self.analytics[self.period - 1]["batnas"]) if self.period > 1 else None,
             "zopa_size": self.zopa_by_period.get(self.period, self.zopa_size()),
             "zopa_size_prev": self.zopa_by_period.get(self.period - 1),
             "offers": [

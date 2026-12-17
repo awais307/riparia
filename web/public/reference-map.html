@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Riparia · reference systems map (draft spike)</title>
+<style>
+  :root{--ink:#1d2a33;--muted:#5d6b75;--line:#d9e1e6;--bg:#f6f8f7;--card:#fff;--river:#1f6f9f;--good:#2f8a5b;--bad:#c2513a;
+    --climate:#7a5ea8;--hydro:#1f6f9f;--econ:#9a6b3f;--politics:#c2513a;}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;flex-direction:column}
+  header{padding:10px 18px;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0}
+  .draft{background:#fff4d6;border:1px solid #e8cf86;border-radius:6px;padding:2px 8px;font-size:12px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 10px;cursor:pointer;font-size:12px;user-select:none}
+  .chip.off{opacity:.35}
+  .chip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .wrap{flex:1;display:flex;min-height:0}
+  #map{flex:1;min-width:0;background:#fff;position:relative}
+  svg{width:100%;height:100%;display:block}
+  aside{width:360px;border-left:1px solid var(--line);background:var(--card);overflow:auto;padding:14px 16px}
+  aside h2{font-size:15px;margin:0 0 4px}
+  aside h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 6px}
+  .muted{color:var(--muted)}
+  .loop{border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-bottom:6px;cursor:pointer}
+  .loop:hover{border-color:#9db3c2}
+  .loop.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+  .tag{display:inline-block;font-weight:700;font-size:11px;border-radius:4px;padding:0 6px;color:#fff;margin-right:6px}
+  .tag.R{background:var(--bad)} .tag.B{background:var(--good)}
+  .rel{padding:3px 0;cursor:pointer} .rel:hover{text-decoration:underline}
+  .sign{font-weight:700} .sign.p{color:var(--good)} .sign.n{color:var(--bad)}
+  .flag{background:#fff4d6;border-radius:4px;padding:1px 5px;font-size:12px}
+  .node rect{stroke-width:1.5;rx:9}
+  .node text{font-size:12.5px;pointer-events:none}
+  .node{cursor:grab}
+  .edge path{fill:none;stroke:#8fa2ae;stroke-width:1.6}
+  .edge text{font-size:13px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px}
+  .edge.contested path{stroke-dasharray:5 4}
+  .edge{cursor:pointer}
+  .dim{opacity:.12}
+  .hl path{stroke:var(--ink);stroke-width:2.6}
+  .hl.loopR path{stroke:var(--bad)} .hl.loopB path{stroke:var(--good)}
+  .legend{position:absolute;left:12px;bottom:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}
+  button.link{background:none;border:0;color:var(--river);cursor:pointer;padding:0;font:inherit}
+</style>
+</head>
+<body>
+<header>
+  <h1>Transboundary river · reference systems map</h1>
+  <span class="draft">Draft for review: content to be checked</span>
+  <div class="chips" id="domains"></div>
+  <span class="muted" id="stats"></span>
+  <button class="link" id="reset">Reset view</button>
+</header>
+<div class="wrap">
+  <div id="map"><svg id="svg" viewBox="0 0 1200 790"><defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fa2ae"/></marker>
+    <marker id="arrD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d2a33"/></marker>
+  </defs><g id="edges"></g><g id="nodes"></g></svg>
+  <div class="legend"><b>+</b> same direction · <b>−</b> opposite direction · <b>‖</b> delay · dashed = contested / depends on how the dam is run · drag nodes to rearrange</div>
+  </div>
+  <aside id="side"></aside>
+</div>
+<script>
+const DOMAINS = {climate:"Climate", hydro:"Hydrology", econ:"Economy & society", politics:"Politics & governance"};
+const N = [
+ ["warming","Warming","climate",600,50,"Long-run rise in temperature over the upper basin. Outside anyone's control in this game."],
+ ["glacier_melt","Glacier & snow melt","climate",400,125,"Melt water that feeds the rivers in spring and summer."],
+ ["dry_years","Frequency of dry years","climate",800,125,"How often the basin gets a low-flow year (weak monsoon, low snow)."],
+ ["upstream_withdrawals","Upstream irrigation withdrawals","hydro",185,185,"Water the upstream country takes for its own farms before the river crosses the border."],
+ ["storage","Upstream dam storage","hydro",230,320,"Reservoir capacity built upstream: how much flow can be held back and released later."],
+ ["dryseason_flow","Dry-season flow downstream","hydro",480,255,"Water crossing the border in the low-flow months, when it matters most for downstream farms."],
+ ["flood_risk","Downstream flood damage","hydro",640,335,"Damage from flood peaks reaching the downstream country."],
+ ["farm_water","Water reaching downstream farms","econ",480,560,"Canal water plus pumped groundwater available to downstream farmers."],
+ ["groundwater_pumping","Groundwater pumping","hydro",240,600,"Tubewell pumping that makes up for canal shortfalls."],
+ ["aquifer_depletion","Aquifer depletion","hydro",240,725,"Falling water tables from pumping more than recharge."],
+ ["downstream_demand","Downstream water demand","econ",480,725,"Population, cropping intensity and urban use. Grows over time."],
+ ["farm_income","Downstream farm income","econ",690,625,"Livelihoods that depend on irrigated agriculture."],
+ ["hydropower","Upstream hydropower","econ",95,460,"Electricity generated from upstream dams."],
+ ["joint_projects","Joint projects & benefit sharing","econ",915,700,"Co-financed storage, power trade, shared flood defences: benefits both sides get only by cooperating."],
+ ["leverage","Upstream bargaining leverage","politics",80,320,"How much the upstream side can get in negotiation because it controls the timing of flows."],
+ ["us_pressure","Upstream nationalist pressure","politics",330,440,"Domestic politics upstream that treats dams and water as sovereignty."],
+ ["grievance","Downstream grievance","politics",770,450,"Sense of harm and suspicion downstream: 'they are taking our water'."],
+ ["ds_pressure","Downstream domestic pressure","politics",930,335,"Political pressure at home on the downstream government to act."],
+ ["disputes","Formal disputes","politics",1090,245,"Objections raised under the treaty: neutral expert, court of arbitration."],
+ ["trust","Trust between the parties","politics",990,525,"Each side's confidence that the other will comply and share information honestly."],
+ ["data_sharing","Data sharing","politics",1120,420,"Exchange of flow, reservoir and flood data, and how quickly and verifiably it happens."],
+ ["rigidity","Treaty rigidity","politics",860,590,"How fixed the allocation rules are. Rigid rules don't adjust to dry or wet years."],
+ ["mediation","Third-party mediation","politics",1120,620,"A trusted outside party (the World Bank brokered the 1960 Indus Waters Treaty)."],
+];
+// [from, to, sign(+1/-1), delay?, contested?, explanation]
+const E = [
+ ["warming","glacier_melt",1,0,0,"Warming speeds glacier and snow melt. Over decades, shrinking glaciers mean less melt ('peak water'), so this link weakens and can reverse."],
+ ["warming","dry_years",1,1,0,"A more variable monsoon and earlier melt make low-flow years more likely."],
+ ["glacier_melt","dryseason_flow",1,0,0,"Melt keeps rivers flowing between monsoons."],
+ ["dry_years","dryseason_flow",-1,0,0,"A dry year means less water crossing the border."],
+ ["upstream_withdrawals","dryseason_flow",-1,0,0,"Every unit taken upstream is a unit that doesn't arrive downstream."],
+ ["storage","dryseason_flow",-1,0,1,"Filling reservoirs in the low-flow months cuts flow downstream. The sign can flip if the dam stores monsoon water and releases it in dry months: it depends on the filling window and operating rules."],
+ ["storage","flood_risk",-1,0,1,"Storage can absorb flood peaks if it is run for flood control and kept partly empty. Sudden releases can make floods worse."],
+ ["storage","hydropower",1,0,0,"More storage, more generation."],
+ ["hydropower","us_pressure",1,1,0,"Power for a growing economy makes dams politically popular upstream."],
+ ["storage","leverage",1,0,0,"Control over the timing of flows strengthens the upstream bargaining position."],
+ ["leverage","storage",1,1,0,"A stronger position lets the upstream side keep building despite objections."],
+ ["us_pressure","storage",1,1,0,"Dams become symbols of sovereignty and development."],
+ ["storage","grievance",1,0,0,"Downstream reads upstream dams as control over its water, whatever the hydrology says (Baglihar, Kishenganga objections)."],
+ ["dryseason_flow","farm_water",1,0,0,"Less river water, less canal water for farms."],
+ ["farm_water","groundwater_pumping",-1,0,0,"When canal water falls short, farmers pump more groundwater."],
+ ["groundwater_pumping","farm_water",1,0,0,"Pumping fills the gap, for now."],
+ ["groundwater_pumping","aquifer_depletion",1,0,0,"Pumping faster than recharge lowers the water table."],
+ ["aquifer_depletion","groundwater_pumping",-1,1,0,"Deeper water tables make pumping costlier and wells fail: the buffer runs out."],
+ ["downstream_demand","farm_water",-1,0,0,"The same water spread over more demand leaves less per farm."],
+ ["farm_water","farm_income",1,0,0,"Reliable irrigation, reliable income."],
+ ["farm_income","grievance",-1,0,0,"Falling incomes turn into anger at whoever is blamed for the water."],
+ ["flood_risk","grievance",1,0,0,"Floods without warning feed suspicion of upstream."],
+ ["grievance","ds_pressure",1,0,0,"Grievance becomes political pressure on the downstream government."],
+ ["ds_pressure","disputes",1,0,0,"Pressure at home pushes the government to raise formal objections."],
+ ["disputes","grievance",-1,1,0,"A ruling settles some objections (Baglihar neutral expert 2007, Kishenganga court of arbitration 2013), but only after years."],
+ ["disputes","trust",-1,0,0,"Litigation is adversarial: each case erodes trust."],
+ ["disputes","us_pressure",1,0,0,"Legal challenges are read upstream as obstruction of development."],
+ ["grievance","trust",-1,0,0,"A side that feels harmed assumes bad faith."],
+ ["trust","data_sharing",1,0,0,"Parties that trust each other share more data, more often."],
+ ["data_sharing","trust",1,1,0,"Verified data lets each side check compliance, so trust can grow on evidence."],
+ ["data_sharing","flood_risk",-1,0,0,"Timely flood warnings reduce damage downstream."],
+ ["data_sharing","grievance",-1,0,0,"Seeing the numbers removes suspicion that flows are being manipulated."],
+ ["trust","joint_projects",1,1,0,"Joint investment needs confidence that the other side will honour it."],
+ ["joint_projects","farm_income",1,1,0,"Shared storage, power trade and financing bring benefits neither side gets alone."],
+ ["rigidity","grievance",1,0,1,"Fixed rules bite hardest in dry years, when downstream needs water most. Some argue rigidity also protects downstream from renegotiation."],
+ ["trust","rigidity",-1,1,0,"Only parties that trust each other agree to flexible, adaptive rules."],
+ ["mediation","trust",1,0,0,"A trusted third party can broker agreements and keep talks going."],
+ ["mediation","disputes",-1,0,1,"Mediation can settle issues before they become formal disputes."],
+];
+const NAMED = [
+ {id:"R1",type:"R",name:"Trust and data",nodes:["trust","data_sharing"],story:"Trust leads to sharing data, and verified data builds trust. Works as a virtuous circle, or a vicious one if sharing stops."},
+ {id:"R2",type:"R",name:"Storage leverage",nodes:["storage","leverage"],story:"More storage gives the upstream side more leverage, which lets it build more storage. Nothing inside the loop stops it."},
+ {id:"R3",type:"R",name:"Escalation",nodes:["grievance","ds_pressure","disputes","us_pressure","storage"],story:"Downstream grievance leads to disputes, which upstream reads as obstruction, so it builds more, which deepens grievance. Mirror-image nationalism."},
+ {id:"R4",type:"R",name:"Benefit sharing",nodes:["trust","joint_projects","farm_income","grievance"],story:"Trust enables joint projects, whose benefits reduce grievance, which builds trust. Slow to start because of the delays."},
+ {id:"R5",type:"R",name:"Rigidity trap",nodes:["rigidity","grievance","trust"],story:"Rigid rules cause grievance in dry years, grievance erodes trust, and without trust nobody agrees to flexible rules."},
+ {id:"R6",type:"R",name:"Suspicion spiral",nodes:["grievance","trust","data_sharing"],story:"Grievance erodes trust, less data is shared, and without data suspicion grows."},
+ {id:"B1",type:"B",name:"Dispute resolution",nodes:["grievance","ds_pressure","disputes"],story:"Grievance leads to formal disputes, which settle some of it, but only after years and at a cost to trust (via R3)."},
+ {id:"B2",type:"B",name:"Groundwater buffer",nodes:["farm_water","groundwater_pumping"],story:"Farmers pump to fill canal shortfalls. It hides the river problem from politics, for a while."},
+ {id:"B3",type:"B",name:"Aquifer limit",nodes:["groundwater_pumping","aquifer_depletion"],story:"Pumping depletes the aquifer, which eventually limits pumping. With B2: a fix that fails."},
+];
+const nodeById = Object.fromEntries(N.map(n=>[n[0],{id:n[0],label:n[1],domain:n[2],x:n[3],y:n[4],desc:n[5]}]));
+const edges = E.map(e=>({from:e[0],to:e[1],sign:e[2],delay:!!e[3],contested:!!e[4],why:e[5]}));
+
+// --- loop finder: every simple cycle, each found once (start at its smallest-index node)
+function findLoops(){
+  const ids=N.map(n=>n[0]), idx=Object.fromEntries(ids.map((id,i)=>[id,i]));
+  const out={}; edges.forEach(e=>(out[e.from]??=[]).push(e));
+  const loops=[];
+  ids.forEach((s,si)=>{
+    const path=[s], used=new Set([s]), es=[];
+    (function dfs(v){
+      for(const e of out[v]||[]){
+        if(e.to===s){ loops.push({nodes:[...path],edges:[...es,e]}); continue; }
+        if(idx[e.to]<=si||used.has(e.to)||path.length>9) continue;
+        used.add(e.to); path.push(e.to); es.push(e); dfs(e.to); es.pop(); path.pop(); used.delete(e.to);
+      }
+    })(s);
+  });
+  loops.forEach(l=>{ l.type = l.edges.reduce((p,e)=>p*e.sign,1)>0?"R":"B";
+    const key=[...l.nodes].sort().join();
+    l.named = NAMED.find(n=>[...n.nodes].sort().join()===key) || null; });
+  return loops;
+}
+const LOOPS=findLoops();
+
+// --- rendering
+const svg=document.getElementById("svg"), gE=document.getElementById("edges"), gN=document.getElementById("nodes");
+const NS="http://www.w3.org/2000/svg";
+const domainOn=Object.fromEntries(Object.keys(DOMAINS).map(d=>[d,true]));
+let focus=null; // {kind:'node'|'edge'|'loop', ...}
+const W=150,H=40;
+function el(t,a,p){const x=document.createElementNS(NS,t);for(const k in a)x.setAttribute(k,a[k]);p&&p.appendChild(x);return x;}
+function boxEdge(n,tx,ty){ // point where the line to (tx,ty) leaves n's box
+  const dx=tx-n.x, dy=ty-n.y, sx=(W/2+4)/Math.abs(dx||1e-6), sy=(H/2+4)/Math.abs(dy||1e-6), s=Math.min(sx,sy);
+  return [n.x+dx*s, n.y+dy*s]; }
+function draw(){
+  gE.innerHTML=""; gN.innerHTML="";
+  const hlE=new Set(), hlN=new Set(); let loopType=null;
+  if(focus?.kind==="node"){ hlN.add(focus.id); edges.forEach(e=>{ if(e.from===focus.id||e.to===focus.id){hlE.add(e);hlN.add(e.from);hlN.add(e.to);} }); }
+  if(focus?.kind==="edge"){ hlE.add(focus.e); hlN.add(focus.e.from); hlN.add(focus.e.to); }
+  if(focus?.kind==="loop"){ focus.l.edges.forEach(e=>hlE.add(e)); focus.l.nodes.forEach(n=>hlN.add(n)); loopType=focus.l.type; }
+  const visible=id=>domainOn[nodeById[id].domain];
+  edges.forEach(e=>{
+    if(!visible(e.from)||!visible(e.to)) return;
+    const a=nodeById[e.from], b=nodeById[e.to];
+    const twin=edges.some(f=>f.from===e.to&&f.to===e.from);
+    const mx=(a.x+b.x)/2, my=(a.y+b.y)/2, dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1;
+    const bend=twin?38:18, cx=mx-dy/L*bend, cy=my+dx/L*bend;
+    const [x1,y1]=boxEdge(a,cx,cy), [x2,y2]=boxEdge(b,cx,cy);
+    const on=hlE.has(e), cls=["edge"]; if(e.contested)cls.push("contested");
+    if(focus&&!on)cls.push("dim"); if(on){cls.push("hl"); if(loopType)cls.push("loop"+loopType);}
+    const g=el("g",{class:cls.join(" ")},gE);
+    el("path",{d:`M${x1},${y1} Q${cx},${cy} ${x2},${y2}`,"marker-end":on?"url(#arrD)":"url(#arr)"},g);
+    // hit area
+    el("path",{d:`M${x1},${y1} Q${cx},${cy} ${x2},${y2}`,style:"stroke:transparent;stroke-width:12;fill:none"},g);
+    const t=0.62, lx=(1-t)*(1-t)*x1+2*(1-t)*t*cx+t*t*x2, ly=(1-t)*(1-t)*y1+2*(1-t)*t*cy+t*t*y2;
+    el("text",{x:lx,y:ly+4,"text-anchor":"middle",fill:e.sign>0?"#2f8a5b":"#c2513a"},g).textContent=(e.sign>0?"+":"−")+(e.delay?" ‖":"");
+    g.onclick=ev=>{ev.stopPropagation(); focus={kind:"edge",e}; draw(); side();};
+  });
+  N.forEach(([id])=>{
+    if(!visible(id)) return;
+    const n=nodeById[id], col=getComputedStyle(document.documentElement).getPropertyValue("--"+n.domain);
+    const g=el("g",{class:"node"+(focus&&!hlN.has(id)?" dim":""),transform:`translate(${n.x-W/2},${n.y-H/2})`},gN);
+    el("rect",{width:W,height:H,fill:"#fff",stroke:col,"stroke-width":hlN.has(id)&&focus?3:1.5},g);
+    el("rect",{width:6,height:H,fill:col,rx:3},g);
+    const words=n.label.split(" "); let l1="",l2="";
+    words.forEach(w=>{ if((l1+" "+w).trim().length<=20&&!l2) l1=(l1+" "+w).trim(); else l2=(l2+" "+w).trim(); });
+    el("text",{x:W/2+3,y:l2?16:25,"text-anchor":"middle"},g).textContent=l1;
+    if(l2) el("text",{x:W/2+3,y:31,"text-anchor":"middle"},g).textContent=l2;
+    drag(g,n);
+  });
+  document.getElementById("stats").textContent=`${N.length} variables · ${edges.length} links · ${LOOPS.length} feedback loops found (${LOOPS.filter(l=>l.type==="R").length} R, ${LOOPS.filter(l=>l.type==="B").length} B)`;
+}
+function drag(g,n){
+  let start=null, moved=false;
+  g.onpointerdown=ev=>{ ev.stopPropagation(); g.setPointerCapture(ev.pointerId); const p=pt(ev); start={x:p.x-n.x,y:p.y-n.y}; moved=false; };
+  g.onpointermove=ev=>{ if(!start)return; const p=pt(ev); n.x=p.x-start.x; n.y=p.y-start.y; moved=true; draw(); };
+  g.onpointerup=ev=>{ ev.stopPropagation(); const wasClick=!moved; start=null; if(wasClick){ focus={kind:"node",id:n.id}; draw(); side(); } };
+}
+function pt(ev){ const p=svg.createSVGPoint(); p.x=ev.clientX; p.y=ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+svg.onpointerdown=()=>{ focus=null; draw(); side(); };
+
+// --- side panel
+const lab=id=>nodeById[id].label;
+const sgn=s=>`<span class="sign ${s>0?"p":"n"}">${s>0?"+":"−"}</span>`;
+function loopCard(l,i){
+  const name=l.named?`${l.named.id} · ${l.named.name}`:`Unnamed loop`;
+  const path=[...l.nodes,l.nodes[0]].map(lab).join(" → ");
+  const sel=focus?.kind==="loop"&&focus.l===l?" sel":"";
+  return `<div class="loop${sel}" data-i="${i}"><span class="tag ${l.type}">${l.type}</span><b>${name}</b><div class="muted" style="font-size:12px;margin-top:3px">${path}</div>${l.named&&sel?`<div style="margin-top:5px">${l.named.story}</div>`:""}</div>`;
+}
+function side(){
+  const s=document.getElementById("side"); let h="";
+  if(focus?.kind==="node"){
+    const n=nodeById[focus.id];
+    h+=`<h2>${n.label}</h2><div class="muted">${DOMAINS[n.domain]}</div><p>${n.desc}</p>`;
+    const ins=edges.filter(e=>e.to===n.id), outs=edges.filter(e=>e.from===n.id);
+    h+=`<h3>Driven by (${ins.length})</h3>`+(ins.map(e=>`<div class="rel" data-e="${edges.indexOf(e)}">${sgn(e.sign)} ${lab(e.from)}${e.delay?" ‖":""}</div>`).join("")||`<div class="muted">Nothing in the map: an outside driver.</div>`);
+    h+=`<h3>Drives (${outs.length})</h3>`+(outs.map(e=>`<div class="rel" data-e="${edges.indexOf(e)}">${sgn(e.sign)} ${lab(e.to)}${e.delay?" ‖":""}</div>`).join("")||`<div class="muted">Nothing: an outcome only.</div>`);
+    const inLoops=LOOPS.map((l,i)=>[l,i]).filter(([l])=>l.nodes.includes(n.id));
+    h+=`<h3>In ${inLoops.length} feedback loop${inLoops.length===1?"":"s"}</h3>`+inLoops.map(([l,i])=>loopCard(l,i)).join("");
+  } else if(focus?.kind==="edge"){
+    const e=focus.e;
+    h+=`<h2>${lab(e.from)} ${sgn(e.sign)}→ ${lab(e.to)}</h2>`;
+    h+=`<p class="muted">${e.sign>0?"When the first goes up, the second goes up (and down with it).":"When the first goes up, the second goes down."}${e.delay?" Takes years to show (delay ‖).":""}</p>`;
+    h+=`<p>${e.why}</p>`; if(e.contested) h+=`<p><span class="flag">⚑ Contested</span> The sign depends on choices: a good question for participants.</p>`;
+    const inLoops=LOOPS.map((l,i)=>[l,i]).filter(([l])=>l.edges.includes(e));
+    h+=`<h3>Part of ${inLoops.length} loop${inLoops.length===1?"":"s"}</h3>`+inLoops.map(([l,i])=>loopCard(l,i)).join("");
+  } else {
+    h+=`<h2>How to read this map</h2><p>Each box is something that can go up or down. An arrow means "changes in this cause changes in that". <b>+</b>: they move the same way. <b>−</b>: they move in opposite directions. Follow arrows round until you get back where you started: that is a <b>feedback loop</b>. <b>R</b> loops reinforce change (spirals); <b>B</b> loops push back (balance).</p><p class="muted">Click a variable, an arrow or a loop. Drag boxes to rearrange. Toggle domains above.</p>`;
+  }
+  const named=LOOPS.map((l,i)=>[l,i]).filter(([l])=>l.named).sort((a,b)=>a[0].named.id.localeCompare(b[0].named.id));
+  const other=LOOPS.map((l,i)=>[l,i]).filter(([l])=>!l.named);
+  h+=`<h3>Named loops (${named.length})</h3>`+named.map(([l,i])=>loopCard(l,i)).join("");
+  h+=`<h3>Other loops the map contains (${other.length})</h3><div class="muted" style="margin-bottom:6px;font-size:12px">Found automatically. Longer combinations of the loops above.</div>`+other.map(([l,i])=>loopCard(l,i)).join("");
+  s.innerHTML=h;
+  s.querySelectorAll(".loop").forEach(d=>d.onclick=()=>{ focus={kind:"loop",l:LOOPS[+d.dataset.i]}; draw(); side(); });
+  s.querySelectorAll(".rel").forEach(d=>d.onclick=()=>{ focus={kind:"edge",e:edges[+d.dataset.e]}; draw(); side(); });
+}
+const dc=document.getElementById("domains");
+Object.entries(DOMAINS).forEach(([k,v])=>{ const c=document.createElement("span"); c.className="chip"; c.innerHTML=`<i style="background:var(--${k})"></i>${v}`;
+  c.onclick=()=>{ domainOn[k]=!domainOn[k]; c.classList.toggle("off",!domainOn[k]); draw(); }; dc.appendChild(c); });
+document.getElementById("reset").onclick=()=>{ N.forEach(n=>{const o=nodeById[n[0]];o.x=n[3];o.y=n[4];}); focus=null; Object.keys(domainOn).forEach(k=>domainOn[k]=true); dc.querySelectorAll(".chip").forEach(c=>c.classList.remove("off")); draw(); side(); };
+draw(); side();
+</script>
+</body>
+</html>
